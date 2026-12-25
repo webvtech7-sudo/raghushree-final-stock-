@@ -1,0 +1,108 @@
+<?php
+// Raghushree Zoho Stock & Custom Quantity: pure-function and ledger/stock maths checks.
+// Run: php tests/zoho-stock-test.php
+define( 'ABSPATH', __DIR__ );
+define( 'DAY_IN_SECONDS', 86400 ); define( 'HOUR_IN_SECONDS', 3600 ); define( 'MINUTE_IN_SECONDS', 60 );
+$GLOBALS['options'] = array(); $GLOBALS['meta'] = array(); $GLOBALS['transients'] = array(); $GLOBALS['api'] = array();
+function add_action( ...$args ) {} function add_filter( ...$args ) {} function apply_filters( $tag, $value, ...$args ) { return $value; }
+function get_option( $key, $default = false ) { return array_key_exists( $key, $GLOBALS['options'] ) ? $GLOBALS['options'][ $key ] : $default; }
+function update_option( $key, $value, $autoload = null ) { $GLOBALS['options'][ $key ] = $value; return true; }
+function add_option( $key, $value, $d = '', $autoload = null ) { if ( array_key_exists( $key, $GLOBALS['options'] ) ) { return false; } $GLOBALS['options'][ $key ] = $value; return true; }
+function delete_option( $key ) { unset( $GLOBALS['options'][ $key ] ); return true; }
+function get_transient( $key ) { return $GLOBALS['transients'][ $key ] ?? false; } function set_transient( $key, $value, $ttl = 0 ) { $GLOBALS['transients'][ $key ] = $value; return true; } function delete_transient( $key ) { unset( $GLOBALS['transients'][ $key ] ); return true; }
+function wp_cache_delete( ...$args ) { return true; }
+function get_post_meta( $id, $key, $single = false ) { return $GLOBALS['meta'][ $id ][ $key ] ?? ''; } function update_post_meta( $id, $key, $value ) { $GLOBALS['meta'][ $id ][ $key ] = $value; return true; }
+function get_post( $id ) { return (object) array( 'ID' => $id, 'post_type' => 'products', 'post_status' => 'publish' ); } function get_page_template_slug( $post ) { return ''; }
+function wp_unslash( $v ) { return $v; } function sanitize_text_field( $v ) { return trim( strip_tags( (string) $v ) ); } function wp_strip_all_tags( $v ) { return strip_tags( (string) $v ); }
+function wp_json_encode( $v ) { return json_encode( $v ); }
+// Theme helpers used by the plugin.
+function raghushree_product_commerce( $id ) { return array( 'type' => 'polymer', 'gst_bps' => 1800, 'hsn' => '3902' ); }
+function raghushree_master_variations( $id ) { return array( '5kg' => array( 'weight_kg' => '5.2', 'length_cm' => '40', 'width_cm' => '30', 'height_cm' => '10' ), '25kg' => array( 'weight_kg' => '25.5', 'length_cm' => '80', 'width_cm' => '50', 'height_cm' => '15' ), 'sample' => array() ); }
+function raghushree_tax_paise( $paise, $bps ) { return intdiv( (int) $paise * (int) $bps + 5000, 10000 ); }
+function rgpay_settings() { return array( 'mode' => 'test' ); }
+// Zoho Books plugin surface: pretend connected and return a canned item.
+function rgzb_settings() { return array( 'client_id' => 'id', 'client_secret' => 'secret', 'accounts_url' => 'https://accounts.zoho.in', 'api_base' => 'https://www.zohoapis.in/books/v3', 'organization_id' => '123' ); }
+function rgzb_token_store() { return array( 'refresh_token' => 'r', 'access_token' => 'a', 'expires_utc' => time() + 3600 ); }
+function rgzb_get_token( $force = false ) { return 'a'; } function rgzb_api_base( $s = null ) { return 'https://www.zohoapis.in/books/v3'; }
+function wp_remote_request( $url, $args ) { $GLOBALS['api'][] = $url; return array( 'body' => json_encode( $GLOBALS['zoho_response'] ), 'response' => array( 'code' => 200 ) ); }
+function wp_remote_retrieve_response_code( $r ) { return $r['response']['code']; } function wp_remote_retrieve_body( $r ) { return $r['body']; } function is_wp_error( $v ) { return $v instanceof WP_Error; }
+class WP_Error { public $code; public $message; public $data; public function __construct( $code = '', $message = '', $data = null ) { $this->code = $code; $this->message = $message; $this->data = $data; } public function get_error_code() { return $this->code; } public function get_error_message() { return $this->message; } }
+
+require __DIR__ . '/../integrations/raghushree-zoho-stock/raghushree-zoho-stock.php';
+
+function expect( $cond, $label ) { if ( ! $cond ) { throw new Exception( 'FAILED: ' . $label ); } }
+
+// Parsing and formatting.
+expect( 12500 === rgzs_kg_to_grams( '12.5' ), 'kg parse decimal' );
+expect( 110000 === rgzs_kg_to_grams( '110' ), 'kg parse whole' );
+expect( false === rgzs_kg_to_grams( '1.2345' ) && false === rgzs_kg_to_grams( 'abc' ) && false === rgzs_kg_to_grams( '-5' ), 'kg parse rejects invalid' );
+expect( '110' === rgzs_format_kg( 110000 ) && '12.5' === rgzs_format_kg( 12500 ) && '1.005' === rgzs_format_kg( 1005 ) && '0' === rgzs_format_kg( 0 ), 'kg format' );
+expect( 8550 === rgzs_rupees_to_paise( '85.50' ) && 8500 === rgzs_rupees_to_paise( '85' ) && 0 === rgzs_rupees_to_paise( '' ) && false === rgzs_rupees_to_paise( 'x' ), 'rupees parse' );
+expect( 935000 === rgzs_product_paise( 8500, 110000 ), 'price: Rs 85/kg x 110 kg = Rs 9350' );
+expect( 1 === rgzs_product_paise( 1, 500 ), 'price rounds half up' );
+expect( 110000 === rgzs_option_grams( 'custom_110000g' ) && 0 === rgzs_option_grams( '5kg' ) && 0 === rgzs_option_grams( 'custom_0g' ) && 0 === rgzs_option_grams( 'custom_01g' ) && 0 === rgzs_option_grams( null ), 'option key' );
+
+// Stock field extraction.
+$item = array( 'stock_on_hand' => 100, 'available_stock' => 90, 'actual_available_stock' => 95, 'available_for_sale_stock' => 80, 'actual_available_for_sale_stock' => 85, 'warehouses' => array( array( 'warehouse_id' => 'W1', 'warehouse_available_for_sale_stock' => 30 ), array( 'warehouse_id' => 'W2', 'warehouse_available_for_sale_stock' => 50 ) ) );
+expect( 80.0 === rgzs_extract_available( $item ), 'auto picks the lowest available-for-sale figure' );
+expect( 100.0 === rgzs_extract_available( $item, 'stock_on_hand' ), 'explicit field' );
+expect( 50.0 === rgzs_extract_available( $item, 'auto', 'W2' ), 'warehouse restriction' );
+expect( null === rgzs_extract_available( $item, 'auto', 'W9' ), 'unknown warehouse fails closed' );
+expect( 90.0 === rgzs_extract_available( array( 'available_stock' => 90, 'stock_on_hand' => 100 ) ), 'auto falls back to available_stock' );
+expect( null === rgzs_extract_available( array( 'name' => 'untracked' ) ), 'untracked item has no stock' );
+
+// Reservation ledger maths.
+$GLOBALS['options'][ RGZS_LEDGER ] = array(
+	11 => array( 'item_id' => 'I1', 'grams' => 20000, 'status' => 'paid', 'expires' => time() + 3600 ),
+	12 => array( 'item_id' => 'I1', 'grams' => 5000, 'status' => 'pending', 'expires' => time() + 600 ),
+	13 => array( 'item_id' => 'I1', 'grams' => 99000, 'status' => 'pending', 'expires' => time() - 1 ), // expired
+	14 => array( 'item_id' => 'I1', 'grams' => 70000, 'status' => 'synced', 'expires' => time() + 3600 ), // already in Zoho
+	15 => array( 'item_id' => 'I2', 'grams' => 1000, 'status' => 'paid', 'expires' => time() + 3600 ), // other item
+);
+expect( 25000 === rgzs_reserved_grams( 'I1' ), 'reserved = paid + live pending only' );
+$pruned = rgzs_ledger_prune( rgzs_ledger() );
+expect( 'expired' === $pruned[13]['status'], 'prune marks expired holds' );
+rgzs_ledger_set( 12, array( 'status' => 'released' ) );
+expect( 20000 === rgzs_reserved_grams( 'I1' ), 'released hold no longer counts' );
+rgzs_release_pending_for( 'h' ); // no-op without matching email hash
+expect( isset( $GLOBALS['options'][ RGZS_LEDGER ][11] ), 'ledger persisted through lock helper' );
+expect( ! array_key_exists( 'rgzs_ledger_lock', $GLOBALS['options'] ), 'lock released' );
+
+// Product stock = Zoho available (converted) minus local holds, with unit factor and price source.
+$GLOBALS['options'][ RGZS_OPTION ] = array( 'enabled' => true, 'cache_seconds' => 30 );
+$GLOBALS['meta'][7]['_rgzs_product'] = array( 'item_id' => 'I1', 'kg_per_unit' => '25', 'rate_paise' => 0 ); // Zoho unit = 25-kg bag
+$GLOBALS['zoho_response'] = array( 'code' => 0, 'item' => array( 'item_id' => 'I1', 'name' => 'Off grade', 'unit' => 'bag', 'rate' => 2125, 'status' => 'active', 'available_for_sale_stock' => 4 ) );
+expect( rgzs_product_enabled( 7 ), 'product enabled when item mapped' );
+$stock = rgzs_product_stock( 7, true );
+expect( ! empty( $stock['ok'] ) && 100000 === $stock['zoho_g'], '4 bags x 25 kg = 100 kg in Zoho' );
+expect( 20000 === $stock['reserved_g'] && 80000 === $stock['available_g'], 'available = 100 kg - 20 kg held' );
+expect( 8500 === $stock['rate_paise_per_kg'], 'Rs 2125 per bag -> Rs 85 per kg' );
+$calls = count( $GLOBALS['api'] ); rgzs_product_stock( 7, false ); expect( count( $GLOBALS['api'] ) === $calls, 'cached read does not call Zoho' ); rgzs_product_stock( 7, true ); expect( count( $GLOBALS['api'] ) === $calls + 1, 'fresh read calls Zoho' );
+$GLOBALS['meta'][7]['_rgzs_product']['rate_paise'] = 9000; delete_transient( rgzs_item_cache_key( 'I1' ) );
+expect( 9000 === rgzs_product_stock( 7, true )['rate_paise_per_kg'], 'WordPress price per kg overrides the Zoho rate' );
+$GLOBALS['meta'][7]['_rgzs_product']['enabled'] = 'no';
+expect( ! rgzs_product_enabled( 7 ), 'per-product off switch' );
+$GLOBALS['meta'][7]['_rgzs_product']['enabled'] = 'inherit'; $GLOBALS['options'][ RGZS_OPTION ]['enabled'] = false;
+expect( ! rgzs_product_enabled( 7 ), 'global off switch' );
+$GLOBALS['options'][ RGZS_OPTION ]['enabled'] = true;
+
+// Rules and package scaling.
+$GLOBALS['options'][ RGZS_OPTION ] += array( 'min_kg' => '1', 'step_kg' => '0.5', 'max_kg' => '0' );
+$rules = rgzs_product_rules( 7 );
+expect( 1000 === $rules['min_g'] && 500 === $rules['step_g'] && 0 === $rules['max_g'], 'rules from settings' );
+$dims = rgzs_package_dims( 7, 110000 );
+expect( 5 === $dims['bags'] && 112.2 === $dims['weight_kg'] && 75.0 === $dims['height_cm'] && 80.0 === $dims['length_cm'], '110 kg = 5 x 25-kg bags scaled from the largest configured pack' );
+$ship = rgzs_shipping( 7, 110000, '226001', 935000 ); // mode defaults to shiprocket_fallback; Shiprocket helpers are absent here, flat rate unset
+expect( is_wp_error( $ship ) && 'no_rate' === $ship->get_error_code(), 'no rate when neither courier nor flat rate is available' );
+$GLOBALS['options'][ RGZS_OPTION ]['ship_rate_paise'] = 800; // Rs 8/kg
+$ship = rgzs_shipping( 7, 110000, '226001', 935000 );
+expect( ! is_wp_error( $ship ) && 88000 === $ship['rate_paise'] && 'flat' === $ship['source'], 'flat Rs 8/kg x 110 kg = Rs 880' );
+$GLOBALS['options'][ RGZS_OPTION ]['shipping_mode'] = 'none';
+expect( 0 === rgzs_shipping( 7, 110000, '226001', 935000 )['rate_paise'], 'no-shipping mode' );
+
+// Zoho item lookup failure fails closed (no stock -> no order).
+$GLOBALS['zoho_response'] = array( 'code' => 57, 'message' => 'You are not authorized to perform this operation' ); delete_transient( rgzs_item_cache_key( 'I1' ) );
+$stock = rgzs_product_stock( 7, true );
+expect( empty( $stock['ok'] ) && false !== strpos( $stock['error'], 'scope' ), 'scope error surfaces a re-authorise hint and blocks' );
+
+echo "Zoho stock & custom quantity tests passed.\n";
