@@ -4,8 +4,9 @@
  * Description: Replaces the fixed kg dropdown with a custom kg input that is checked live against Zoho Books / Zoho Inventory stock. Quantities up to the available stock pay online through the existing Razorpay checkout; paid orders are committed in Zoho as confirmed Sales Orders. No theme changes.
  * Version: 0.1.0
  * Requires PHP: 8.0
- * Requires Plugins: raghushree-payments, raghushree-zoho-books
  */
+// Needs the Raghushree Payments and Raghushree Zoho Books plugins active. Checked at runtime (admin notice + fail-closed)
+// rather than via a "Requires Plugins" header, so WordPress never greys out Activate when those plugin folders carry a different name.
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 define( 'RGZS_VERSION', '0.1.0' );
@@ -83,6 +84,24 @@ function rgzs_zoho_connected() {
 	if ( ! function_exists( 'rgzb_settings' ) || ! function_exists( 'rgzb_get_token' ) || ! function_exists( 'rgzb_api_base' ) || ! function_exists( 'rgzb_token_store' ) ) { return false; }
 	$s = rgzb_settings(); $t = rgzb_token_store();
 	return ! empty( $s['client_id'] ) && ! empty( $s['client_secret'] ) && ! empty( $s['accounts_url'] ) && ! empty( $s['api_base'] ) && ! empty( $s['organization_id'] ) && ! empty( $t['refresh_token'] );
+}
+/** Human-readable reasons why custom quantity is not live — globally and, when $pid is given, for that product. Empty array = live. */
+function rgzs_blockers( $pid = 0 ) {
+	$s = rgzs_settings(); $out = array();
+	if ( empty( $s['enabled'] ) ) { $out[] = 'Global switch is off: tick "Enable" on Products → Custom Quantity and click Save settings.'; }
+	if ( ! function_exists( 'rgpay_settings' ) ) { $out[] = 'The "Raghushree Payments & Orders" plugin is not active.'; }
+	if ( ! function_exists( 'rgzb_get_token' ) ) { $out[] = 'The "Raghushree Zoho Books" plugin is not active.'; }
+	elseif ( ! rgzs_zoho_connected() ) { $out[] = 'Zoho is not connected: complete Settings → Raghushree Zoho Books (client ID/secret, accounts URL, API base, organisation ID, then exchange an authorisation code).'; }
+	foreach ( array( 'raghushree_master_variations', 'raghushree_product_commerce', 'raghushree_tax_paise' ) as $fn ) { if ( ! function_exists( $fn ) ) { $out[] = 'The active theme has no ' . $fn . '() — upload the current Raghushree theme and make sure it is the active theme.'; } }
+	if ( $pid ) {
+		$m = rgzs_product_meta( $pid );
+		if ( ! rgzs_is_product_post( $pid ) ) { $out[] = 'This post is not a product or a product-detail page.'; }
+		if ( '' === (string) $m['item_id'] ) { $out[] = 'No Zoho item is mapped: search, tick an item in the results, then click Update.'; }
+		if ( 'no' === $m['enabled'] ) { $out[] = 'Custom quantity is set to "Off" for this product.'; }
+		if ( function_exists( 'raghushree_product_commerce' ) ) { $c = raghushree_product_commerce( $pid ); if ( 'pipe' === ( $c['type'] ?? 'polymer' ) ) { $out[] = 'Pipe products keep their length options; custom kg applies to polymer products only.'; } }
+		if ( function_exists( 'raghushree_master_variations' ) ) { $has = false; foreach ( raghushree_master_variations( $pid ) as $k => $row ) { if ( 'sample' !== $k && ! empty( $row['enabled'] ) ) { $has = true; break; } } if ( ! $has ) { $out[] = 'No pack is enabled in Product Master: the theme hides the order form until one pack has a price and measurements.'; } }
+	}
+	return $out;
 }
 /** Fail closed: without the payments plugin, the theme pricing helpers and a Zoho connection, the dropdown stays as it is. */
 function rgzs_ready() {
@@ -513,6 +532,17 @@ function rgzs_enqueue() {
 }
 add_action( 'wp_enqueue_scripts', 'rgzs_enqueue', 30 ); // After the theme (10) and the payments plugin (20).
 
+/** Logged-in admins get the reasons on the product page itself when a mapped product still shows the pack dropdown. Visitors never see this. */
+add_action( 'wp_footer', function () {
+	if ( ! current_user_can( 'manage_options' ) || ! ( is_singular( 'products' ) || is_page_template( 'page-templates/template-product-detail.php' ) ) ) { return; }
+	$id = (int) get_queried_object_id(); if ( ! $id || '' === (string) rgzs_product_meta( $id )['item_id'] ) { return; }
+	if ( rgzs_frontend_product() && wp_script_is( 'rgzs-custom-kg', 'enqueued' ) ) { return; }
+	$blockers = rgzs_blockers( $id ); if ( ! $blockers ) { $blockers[] = 'The theme did not load shipping-quote.js on this page, so there is no order form to replace.'; }
+	echo '<div style="position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;background:#fff;border:2px solid #b32d2e;border-radius:8px;padding:10px 14px;font:14px/1.45 system-ui,sans-serif;color:#1d2327;box-shadow:0 6px 24px rgba(0,0,0,.18)"><strong>Custom quantity (Zoho Stock) is not live on this product — only admins see this box.</strong><ul style="margin:6px 0 0 18px;list-style:disc">';
+	foreach ( $blockers as $b ) { echo '<li>' . esc_html( $b ) . '</li>'; }
+	echo '</ul><a href="' . esc_url( rgzs_admin_url() ) . '">Open Products → Custom Quantity</a></div>';
+} );
+
 /* ------------------------------------------------------------------ *
  * Admin: product meta box, settings/status screen, order actions.
  * ------------------------------------------------------------------ */
@@ -532,9 +562,8 @@ function rgzs_meta_box_render( $post ) {
 	$rupees = function ( $paise ) { return (int) $paise > 0 ? number_format( (int) $paise / 100, 2, '.', '' ) : ''; };
 	?>
 	<p><label>Custom quantity<br><select name="rgzs_enabled" style="width:100%"><option value="inherit" <?php selected( $m['enabled'], 'inherit' ); ?>>On when a Zoho item is mapped</option><option value="yes" <?php selected( $m['enabled'], 'yes' ); ?>>On</option><option value="no" <?php selected( $m['enabled'], 'no' ); ?>>Off (keep the pack dropdown)</option></select></label></p>
-	<?php if ( ! $connected ) : ?><p class="description" style="color:#b32d2e">Zoho is not connected. Finish setup in <strong>Products → Zoho Books</strong> first.</p><?php endif; ?>
-	<?php $has_pack = false; if ( function_exists( 'raghushree_master_variations' ) ) { foreach ( raghushree_master_variations( $post->ID ) as $k => $row ) { if ( 'sample' !== $k && ! empty( $row['enabled'] ) ) { $has_pack = true; break; } } } ?>
-	<?php if ( ! $has_pack ) : ?><p class="description" style="color:#b32d2e">Enable at least one pack with a price and measurements in <strong>Product Master</strong> below. The theme only shows the order form when a pack is enabled, and the largest pack's measurements size the courier quote.</p><?php endif; ?>
+	<?php $blockers = rgzs_blockers( $post->ID ); if ( ! $blockers ) : ?><p style="padding:6px 8px;background:#edfaef;border-left:3px solid #1d7a3a"><strong>Live:</strong> the custom kg field replaces the pack dropdown on this product. Still seeing the dropdown? Clear the page cache / CDN and reload in a private window.</p>
+	<?php else : ?><div style="padding:6px 8px;background:#fcf0f1;border-left:3px solid #b32d2e"><strong>Not live yet — the pack dropdown is still shown because:</strong><ul style="margin:4px 0 0 16px;list-style:disc"><?php foreach ( $blockers as $b ) : ?><li><?php echo esc_html( $b ); ?></li><?php endforeach; ?></ul></div><?php endif; ?>
 	<p><label>Find Zoho item<br><span style="display:flex;gap:4px"><input type="text" id="rgzs-search" placeholder="e.g. Off grade" style="flex:1"><button type="button" class="button" id="rgzs-search-btn">Search</button></span></label></p>
 	<div id="rgzs-results" style="max-height:160px;overflow:auto"></div>
 	<p><label>Zoho item ID<br><input type="text" name="rgzs_item_id" id="rgzs-item-id" value="<?php echo esc_attr( $m['item_id'] ); ?>" style="width:100%"></label>
@@ -645,10 +674,10 @@ function rgzs_settings_screen() {
 	<table class="widefat striped" style="max-width:900px"><tbody>
 		<tr><td>Payments plugin</td><td><?php echo function_exists( 'rgpay_settings' ) ? '✅ active' : '❌ not active'; ?></td></tr>
 		<tr><td>Zoho Books plugin</td><td><?php echo function_exists( 'rgzb_get_token' ) ? '✅ active' : '❌ not active'; ?></td></tr>
-		<tr><td>Zoho connection</td><td><?php echo $connected ? '✅ connected (shared with the Zoho Books plugin)' : '❌ not connected — complete Products → Zoho Books setup (client ID/secret, organisation ID, authorisation code)'; ?></td></tr>
+		<tr><td>Zoho connection</td><td><?php echo $connected ? '✅ connected (shared with the Zoho Books plugin)' : '❌ not connected — complete Settings → Raghushree Zoho Books setup (client ID/secret, organisation ID, authorisation code)'; ?></td></tr>
 		<tr><td>Zoho Books test mode</td><td><?php echo function_exists( 'rgzb_test_mode_active' ) && rgzb_test_mode_active() ? '⚠️ on — stock is still read live, but sales orders are NOT created; paid quantities are held locally only' : 'off'; ?></td></tr>
-		<tr><td>Custom quantity</td><td><?php echo rgzs_ready() ? '✅ live on mapped polymer products' : ( empty( $s['enabled'] ) ? '⏸ disabled below' : '❌ not ready (see rows above); the pack dropdown is shown instead' ); ?></td></tr>
-		<tr><td>Required Zoho scopes</td><td><code style="word-break:break-all"><?php echo esc_html( RGZS_SCOPES ); ?></code><br><span class="description">The existing authorisation covers contacts/estimates only. Generate a new Self Client code in the Zoho API Console with <em>all</em> scopes above and exchange it on the Zoho Books screen once; both plugins then share the refreshed token.</span></td></tr>
+		<tr><td>Custom quantity</td><td><?php echo rgzs_ready() ? '✅ live on mapped polymer products — each product\'s <em>Custom Quantity — Zoho Stock</em> box (and, for logged-in admins, the product page itself) says why a specific product is not live' : ( empty( $s['enabled'] ) ? '⏸ disabled — tick Enable below and save' : '❌ not ready (see rows above); the pack dropdown is shown instead' ); ?></td></tr>
+		<tr><td>Required Zoho scopes</td><td><code style="word-break:break-all"><?php echo esc_html( RGZS_SCOPES ); ?></code><br><span class="description">The existing authorisation covers contacts/estimates only. Generate a new Self Client code in the Zoho API Console with <em>all</em> scopes above and use <em>Revoke and re-authorize</em> on Settings → Raghushree Zoho Books and exchange the new code once; both plugins then share the refreshed token.</span></td></tr>
 	</tbody></table>
 	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:12px 0"><input type="hidden" name="action" value="rgzs_test_item"><?php wp_nonce_field( 'rgzs_test_item' ); ?><label>Test an item ID: <input type="text" name="item_id" value="" placeholder="Zoho item_id"></label> <button class="button" type="submit">Fetch live stock</button></form>
 	<?php if ( is_array( $test ) ) : ?><div class="notice <?php echo ! empty( $test['ok'] ) ? 'notice-success' : 'notice-error'; ?> inline"><p><?php echo ! empty( $test['ok'] ) ? esc_html( sprintf( '%s — %s %s available (status %s), rate ₹%s per %s', $test['name'], rtrim( rtrim( number_format( $test['available_units'], 3, '.', '' ), '0' ), '.' ), $test['unit'], $test['status'], number_format( $test['rate'], 2 ), $test['unit'] ?: 'unit' ) ) : esc_html( $test['error'] ?? 'Lookup failed.' ); ?></p></div><?php endif; ?>

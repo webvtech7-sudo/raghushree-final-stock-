@@ -27,7 +27,7 @@ class WP_Error { public $code; public $message; public function __construct( $c 
 function is_wp_error( $v ) { return $v instanceof WP_Error; } function wp_remote_retrieve_response_code( $r ) { return $r['response']['code']; } function wp_remote_retrieve_body( $r ) { return $r['body']; }
 // Theme + payments + Zoho Books plugin surface.
 function raghushree_product_commerce( $id ) { return array( 'type' => 'polymer', 'gst_bps' => 1800, 'hsn' => '3902' ); }
-function raghushree_master_variations( $id ) { return array( '25kg' => array( 'weight_kg' => '25.5', 'length_cm' => '80', 'width_cm' => '50', 'height_cm' => '15' ), 'sample' => array() ); }
+function raghushree_master_variations( $id ) { return array( '25kg' => array( 'enabled' => true, 'weight_kg' => '25.5', 'length_cm' => '80', 'width_cm' => '50', 'height_cm' => '15' ), 'sample' => array() ); }
 function raghushree_tax_paise( $paise, $bps ) { return intdiv( (int) $paise * (int) $bps + 5000, 10000 ); }
 function rgpay_settings() { return array( 'mode' => 'test', 'pickup_pincode' => '208001', 'razorpay_key_id' => 'rzp_test_x', 'razorpay_key_secret' => 's' ); }
 function rgpay_checkout_ready() { return true; } function rgpay_limit( $v, $n ) { return substr( $v, 0, $n ); } function rgpay_post_text( $k, $n = 100 ) { return rgpay_limit( sanitize_text_field( $_POST[ $k ] ?? '' ), $n ); }
@@ -115,5 +115,14 @@ $GLOBALS['meta'][600] = array( '_rgpay_status' => 'paid', '_rgzs_custom' => arra
 rgzs_on_order_paid( 600, 'pay_2' );
 expect( 'manual' === get_post_meta( 600, '_rgzs_so_status', true ) && 30000 === rgzs_reserved_grams( 'I1' ) && empty( $GLOBALS['calls'] ), 'manual mode holds locally without Zoho writes' );
 expect( 20000 === rgzs_product_stock( 7, true )['available_g'], '50 kg in Zoho minus 30 kg held = 20 kg sellable' );
+
+// Self-diagnosis: the meta box / admin banner must name the exact reason the dropdown is still shown.
+expect( array() === rgzs_blockers( 7 ), 'fully configured product reports no blockers' );
+$GLOBALS['options'][ RGZS_OPTION ]['enabled'] = false;
+expect( false !== strpos( implode( ' ', rgzs_blockers( 7 ) ), 'Global switch is off' ), 'global switch off is reported' );
+$GLOBALS['options'][ RGZS_OPTION ]['enabled'] = true; $saved = $GLOBALS['meta'][7]['_rgzs_product'];
+$GLOBALS['meta'][7]['_rgzs_product'] = array( 'item_id' => '' );
+expect( false !== strpos( implode( ' ', rgzs_blockers( 7 ) ), 'No Zoho item is mapped' ), 'missing item mapping is reported' );
+$GLOBALS['meta'][7]['_rgzs_product'] = $saved;
 
 echo "Zoho stock & custom quantity flow tests passed.\n";
