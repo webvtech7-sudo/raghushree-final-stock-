@@ -27,8 +27,8 @@ No theme files are changed. Everything is a plugin that steps in front of the th
    ZohoBooks.contacts.READ,ZohoBooks.contacts.CREATE,ZohoBooks.contacts.UPDATE,ZohoBooks.estimates.READ,ZohoBooks.estimates.CREATE,ZohoBooks.estimates.UPDATE,ZohoBooks.settings.READ,ZohoBooks.items.READ,ZohoBooks.salesorders.READ,ZohoBooks.salesorders.CREATE,ZohoBooks.salesorders.UPDATE
    ```
 
-   Paste the code on **Products → Zoho Books** and exchange it as before. Both plugins share the refreshed token from then on. (Zoho error code 57 in the log means this step is still pending.)
-3. **Products → Custom Quantity**: tick *Enable*, set the quantity rules, the **flat ₹/kg freight** fallback and check the Status table shows everything green. Use *Test an item ID* to see a live stock figure.
+   On **Settings → Raghushree Zoho Books** click *Revoke and re-authorize*, paste the new code and click *Exchange code*. Both plugins share the refreshed token from then on. (Zoho error code 57 in the log means this step is still pending.)
+3. **Products → Custom Quantity** (under the Products menu in the admin sidebar): tick *Enable*, set the quantity rules, the **flat ₹/kg freight** fallback and check the Status table shows everything green. Use *Test an item ID* to see a live stock figure.
 4. **Map each product**: edit the product → *Custom Quantity — Zoho Stock* box → search the Zoho item by name, pick it, set **kg per Zoho unit** (1 if the item is tracked in kg, 25 for 25-kg bags, 1000 for MT), optionally a WordPress price per kg (otherwise the Zoho selling price is used). Keep **at least one pack enabled in Product Master** — the theme only renders the order form when a pack is enabled, and the largest pack's measurements size the courier quote.
 5. Visit the product page: the dropdown is replaced by **Quantity (kg)** with *Available now: 100 kg*.
 
