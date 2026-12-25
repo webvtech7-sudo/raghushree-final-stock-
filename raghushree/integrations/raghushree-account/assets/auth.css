@@ -1,0 +1,65 @@
+/* Raghushree Account — modal, forms, dashboard */
+.rgacc-modal { position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.rgacc-backdrop { position: absolute; inset: 0; background: rgba(15, 17, 19, .62); }
+.rgacc-card { position: relative; width: 100%; max-width: 420px; max-height: calc(100vh - 32px); overflow-y: auto; background: #fff; border-radius: 14px; padding: 28px 26px 24px; box-shadow: 0 24px 64px rgba(15, 17, 19, .28); font-family: inherit; }
+.rgacc-card h2 { margin: 0 28px 6px 0; font-size: 1.3rem; line-height: 1.25; color: #0F1113; }
+.rgacc-sub { margin: 0 0 16px; color: #5B6166; font-size: .9rem; }
+.rgacc-x { position: absolute; top: 10px; right: 12px; border: 0; background: none; font-size: 1.6rem; line-height: 1; color: #8A9096; cursor: pointer; padding: 4px 8px; }
+.rgacc-x:hover { color: #0F1113; }
+.rgacc-tabs { display: flex; gap: 6px; background: #F2F3F4; border-radius: 10px; padding: 4px; margin-bottom: 16px; }
+.rgacc-tabs button { flex: 1; border: 0; background: none; padding: 9px 8px; border-radius: 8px; font: inherit; font-weight: 600; font-size: .9rem; color: #5B6166; cursor: pointer; }
+.rgacc-tabs button.is-active { background: #fff; color: #0F1113; box-shadow: 0 1px 3px rgba(15, 17, 19, .12); }
+.rgacc-form label { display: block; font-size: .8rem; font-weight: 600; color: #3D4247; margin-bottom: 12px; }
+.rgacc-form input { display: block; width: 100%; margin-top: 5px; padding: 10px 12px; border: 1px solid #D7DADD; border-radius: 9px; font: inherit; font-size: .95rem; color: #0F1113; background: #fff; }
+.rgacc-form input:focus { outline: 2px solid #C5303C; outline-offset: 1px; border-color: #C5303C; }
+.rgacc-field--name { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rgacc-field--name[hidden] { display: none; }
+.rgacc-hint { margin: -4px 0 10px; font-size: .78rem; color: #7A8087; }
+.rgacc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 22px; border-radius: 10px; border: 1px solid transparent; font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; text-decoration: none; background: #F2F3F4; color: #0F1113; }
+.rgacc-btn:hover { filter: brightness(.97); }
+.rgacc-btn--primary { background: #C5303C; color: #fff; }
+.rgacc-btn--primary:hover { background: #A62530; filter: none; }
+.rgacc-btn--ghost { background: #fff; border-color: #D7DADD; color: #3D4247; }
+.rgacc-btn--block { width: 100%; }
+.rgacc-btn:disabled { opacity: .6; cursor: default; }
+.rgacc-or { display: flex; align-items: center; gap: 10px; margin: 16px 0 12px; color: #9AA0A6; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; }
+.rgacc-or::before, .rgacc-or::after { content: ""; flex: 1; height: 1px; background: #E4E6E8; }
+.rgacc-google { display: flex; justify-content: center; min-height: 0; }
+.rgacc-google:empty { display: none; }
+.rgacc-msg { min-height: 1.2em; margin: 10px 0 4px; font-size: .84rem; color: #C5303C; text-align: center; }
+.rgacc-forgot { margin: 10px 0 0; text-align: center; font-size: .8rem; }
+.rgacc-forgot a { color: #5B6166; }
+body.rgacc-noScroll { overflow: hidden; }
+
+/* Dashboard */
+.rgacc-dash { color: #0F1113; }
+.rgacc-dash__gate { text-align: center; padding: 48px 20px; border: 1px solid #E4E6E8; border-radius: 14px; background: #FAFAFA; }
+.rgacc-dash__gate h2 { margin: 0 0 8px; font-size: 1.4rem; }
+.rgacc-dash__gate p { margin: 0 auto 20px; max-width: 460px; color: #5B6166; }
+.rgacc-dash__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.rgacc-dash__head h2 { margin: 0 0 4px; font-size: 1.5rem; }
+.rgacc-dash__who { margin: 0; color: #5B6166; font-size: .9rem; }
+.rgacc-dash__empty { text-align: center; padding: 44px 20px; border: 1px dashed #D7DADD; border-radius: 14px; }
+.rgacc-dash__empty p { margin: 6px 0; color: #5B6166; }
+.rgacc-dash__empty .rgacc-btn { margin-top: 12px; }
+.rgacc-dash__table-wrap { overflow-x: auto; border: 1px solid #E4E6E8; border-radius: 12px; }
+.rgacc-table { width: 100%; border-collapse: collapse; font-size: .88rem; background: #fff; }
+.rgacc-table th, .rgacc-table td { padding: 12px 14px; text-align: left; border-bottom: 1px solid #EFEFF0; vertical-align: top; }
+.rgacc-table th { background: #F7F7F8; font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: #5B6166; }
+.rgacc-table tr:last-child td { border-bottom: 0; }
+.rgacc-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .74rem; font-weight: 700; text-transform: capitalize; }
+.rgacc-pill--ok { background: #E5F5E9; color: #1B7A36; }
+.rgacc-pill--wait { background: #FFF4E0; color: #9A6200; }
+.rgacc-pill--bad { background: #FDECEC; color: #B42318; }
+.rgacc-dl { display: inline-block; margin-top: 4px; color: #C5303C; font-weight: 700; text-decoration: none; }
+.rgacc-dl:hover { text-decoration: underline; }
+
+@media (max-width: 640px) {
+  .rgacc-card { padding: 22px 18px 18px; }
+  .rgacc-field--name { grid-template-columns: 1fr; gap: 0; }
+  .rgacc-table thead { display: none; }
+  .rgacc-table, .rgacc-table tbody, .rgacc-table tr, .rgacc-table td { display: block; width: 100%; }
+  .rgacc-table tr { border-bottom: 6px solid #F2F3F4; }
+  .rgacc-table td { border-bottom: 0; padding: 8px 14px; }
+  .rgacc-table td::before { content: attr(data-label); display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: #8A9096; margin-bottom: 2px; }
+}

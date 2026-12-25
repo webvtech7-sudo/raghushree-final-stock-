@@ -1,0 +1,652 @@
+/* ==========================================================================
+   Raghushree — Homepage Page-Specific Styles (12 Meaningful Sections)
+   ========================================================================== */
+
+/* Section 1: Home Hero (Full-Width Curved Wave Split Banner) */
+.home-hero {
+  position: relative;
+  background-color: var(--white);
+  padding-block: 0;
+}
+
+.home-banner {
+  position: relative;
+  width: 100%;
+  background-color: var(--white);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.home-banner__inner {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  display: flex;
+  align-items: stretch;
+}
+
+.home-banner__content {
+  width: 100%;
+  padding-block: clamp(2.5rem, 4.5vw, 3.75rem) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background-color: var(--white);
+  min-width: 0;
+}
+
+.home-banner__title {
+  margin-bottom: var(--space-4);
+}
+
+.home-banner__desc {
+  margin-bottom: var(--space-6);
+  max-width: 540px;
+}
+
+.home-banner__actions {
+  margin-bottom: var(--space-5);
+}
+
+@media (max-width: 575px) {
+  .home-banner__actions .btn-group {
+    flex-direction: column;
+  }
+
+  .home-banner__actions .btn {
+    width: 100%;
+  }
+}
+
+.home-banner__highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.home-banner__desktop-wave {
+  display: none;
+}
+
+.home-banner__media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--ratio-banner);
+  z-index: 1;
+  background-color: var(--ink-soft);
+}
+
+.home-banner__mobile-wave {
+  display: block;
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 100%;
+  max-width: none;
+  height: clamp(64px, 11vw, 96px);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.home-banner__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 28%;
+}
+
+.home-banner__quick-badge {
+  position: absolute;
+  bottom: 18px;
+  right: 18px;
+  z-index: 4;
+  background: linear-gradient(135deg, var(--accent), var(--cta));
+  padding: 7px 10px;
+  border-radius: var(--radius-md);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: var(--shadow-md);
+}
+
+.home-banner__quick-btn {
+  width: 34px;
+  height: 34px;
+  background-color: var(--white);
+  color: var(--cta);
+  border-radius: var(--radius-xs);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  box-shadow: var(--shadow-xs);
+  transition: transform var(--transition-fast) var(--ease-standard),
+              background-color var(--transition-fast) var(--ease-standard),
+              color var(--transition-fast) var(--ease-standard);
+}
+
+.home-banner__quick-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.home-banner__quick-btn:hover {
+  background-color: var(--ink);
+  color: var(--text-on-dark);
+  transform: translateY(-1px);
+}
+
+@media (min-width: 1024px) {
+  .home-banner {
+    min-height: 560px;
+  }
+
+  .home-banner__inner {
+    min-height: 560px;
+  }
+
+  .home-banner__content {
+    width: 48%;
+    max-width: 570px;
+    padding-block: clamp(3.25rem, 4.5vw, 4.25rem);
+    padding-right: var(--space-5);
+    background-color: transparent;
+  }
+
+  .home-banner__desktop-wave {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .home-banner__mobile-wave {
+    display: none;
+  }
+
+  .home-banner__media {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 56%;
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
+  .home-banner__quick-badge {
+    top: 28px;
+    bottom: auto;
+    right: max(28px, var(--gutter-current));
+  }
+}
+
+/* Section 1b: Two-Banner Rotation (12-second delay, arrows only, no dots) */
+.home-hero__track {
+  position: relative;
+  display: block;
+}
+
+/* Without JavaScript only the first banner is shown. */
+.home-hero:not(.home-hero--enhanced) .home-banner:not(.is-active) {
+  display: none;
+}
+
+.home-hero--enhanced .home-hero__track {
+  display: grid;
+}
+
+.home-hero--enhanced .home-banner {
+  grid-area: 1 / 1;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--transition-slow) var(--ease-standard);
+}
+
+.home-hero--enhanced .home-banner.is-active {
+  z-index: 2;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.home-hero__controls {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.home-hero:not(.home-hero--enhanced) .home-hero__controls {
+  display: none;
+}
+
+.home-hero__arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  color: var(--text-on-dark);
+  background-color: rgba(15, 17, 19, 0.55);
+  border-radius: 50%;
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: background-color var(--transition-fast) var(--ease-standard),
+              transform var(--transition-fast) var(--ease-standard);
+}
+
+.home-hero__arrow svg {
+  width: 18px;
+  height: 18px;
+}
+
+.home-hero__arrow:hover {
+  background-color: var(--cta);
+  transform: translateY(-1px);
+}
+
+@media (min-width: 1024px) {
+  .home-hero__controls {
+    left: auto;
+    bottom: 28px;
+    right: max(28px, var(--gutter-current));
+  }
+}
+
+/* Section 2: Business Strength / Trust Bar */
+.trust-bar__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .trust-bar__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  .trust-bar__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.trust-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  background-color: var(--ink-soft);
+  box-shadow: var(--shadow-dark);
+}
+
+.trust-item__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-xs);
+  background-color: var(--accent-18);
+  color: var(--accent-light);
+  flex-shrink: 0;
+}
+
+.trust-item__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.trust-item__title {
+  margin-bottom: 6px;
+  font-size: clamp(1.03125rem, 0.98rem + 0.22vw, 1.125rem);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-on-dark);
+}
+
+.trust-item__desc {
+  font-size: 0.875rem;
+  line-height: 1.56;
+  color: var(--text-on-dark-muted);
+}
+
+/* --------------------------------------------------------------------------
+   Homepage Section 3: VIPUL Pipes (विपुल पाइप्स) Click-Here Spotlight
+   -------------------------------------------------------------------------- */
+.home-vipul-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  padding: clamp(1.25rem, 4vw, 3rem);
+  border-radius: var(--radius-md);
+  background-color: var(--ink);
+  color: var(--text-on-dark);
+  box-shadow: var(--shadow-lg);
+  align-items: center;
+}
+
+@media (min-width: 960px) {
+  .home-vipul-card {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: clamp(2rem, 4vw, 3.5rem);
+  }
+}
+
+.home-vipul-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 8px;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-sm);
+  background-color: var(--ink-soft);
+}
+
+.home-vipul-pill__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-xs);
+  background-color: var(--accent);
+  color: var(--white);
+  font-family: var(--font-heading);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.home-vipul-pill__brand {
+  font-family: var(--font-heading);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-on-dark);
+}
+
+.home-vipul-pill__hi {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--accent-light);
+}
+
+.home-vipul-card__title {
+  margin: 0 0 var(--space-3);
+  font-size: clamp(1.375rem, 3vw, 2.2rem);
+  line-height: 1.25;
+  color: var(--text-on-dark);
+}
+
+.home-vipul-card__desc {
+  margin: 0 0 var(--space-5);
+  font-size: var(--text-small);
+  line-height: var(--lh-body);
+  color: var(--text-on-dark-muted);
+}
+
+@media (min-width: 640px) {
+  .home-vipul-card__desc {
+    font-size: var(--text-body);
+  }
+}
+
+.home-vipul-card__desc strong {
+  color: var(--text-on-dark);
+}
+
+.home-vipul-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+@media (max-width: 479px) {
+  .home-vipul-card__actions {
+    flex-direction: column;
+  }
+
+  .home-vipul-card__actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+.home-vipul-card__visuals {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.home-vipul-card__hero-media {
+  display: block;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  aspect-ratio: var(--ratio-banner);
+  background-color: var(--ink-soft);
+  box-shadow: var(--shadow-md);
+}
+
+.home-vipul-card__hero-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform var(--transition-slow) var(--ease-standard);
+}
+
+.home-vipul-card__hero-media:hover img {
+  transform: scale(1.03);
+}
+
+.home-vipul-card__thumbs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (min-width: 640px) {
+  .home-vipul-card__thumbs {
+    gap: var(--space-3);
+  }
+}
+
+.home-vipul-thumb {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background-color: var(--ink-soft);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  color: var(--text-on-dark);
+  transition: transform var(--transition-fast) var(--ease-standard),
+              background-color var(--transition-fast) var(--ease-standard),
+              box-shadow var(--transition-fast) var(--ease-standard);
+}
+
+.home-vipul-thumb:hover {
+  transform: translateY(-2px);
+  background-color: #24282E;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.30);
+}
+
+.home-vipul-thumb__media {
+  display: block;
+  aspect-ratio: var(--ratio-product);
+  background-color: var(--tint);
+  overflow: hidden;
+}
+
+.home-vipul-thumb__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+.home-vipul-thumb__label {
+  padding: 7px 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--text-on-dark);
+}
+
+/* --------------------------------------------------------------------------
+   Homepage Bilingual Section: VIPUL Farmers & Dealers Guide
+   -------------------------------------------------------------------------- */
+.home-vipul-guide__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+@media (min-width: 760px) {
+  .home-vipul-guide__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+}
+
+.home-vipul-guide-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background-color: var(--white);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition-normal) var(--ease-standard),
+              box-shadow var(--transition-normal) var(--ease-standard);
+}
+
+.home-vipul-guide-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-hover);
+}
+
+.home-vipul-guide-card__media {
+  display: block;
+  aspect-ratio: var(--ratio-card);
+  overflow: hidden;
+  background-color: var(--tint);
+}
+
+.home-vipul-guide-card__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform var(--transition-slow) var(--ease-standard);
+}
+
+.home-vipul-guide-card:hover .home-vipul-guide-card__media img {
+  transform: scale(1.03);
+}
+
+.home-vipul-guide-card__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  padding: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .home-vipul-guide-card__body {
+    padding: var(--space-5);
+  }
+}
+
+.home-vipul-guide-card__eyebrow {
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cta);
+  margin-bottom: 6px;
+}
+
+.home-vipul-guide-card__title {
+  font-size: 1.1rem;
+  line-height: 1.32;
+  margin: 0 0 var(--space-2);
+}
+
+.home-vipul-guide-card__title a {
+  color: var(--ink);
+}
+
+.home-vipul-guide-card__title a:hover {
+  color: var(--cta);
+}
+
+.home-vipul-guide-card__desc {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-small);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.home-vipul-guide-card__link {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  background-color: var(--accent-10);
+  box-shadow: 0 2px 8px rgba(197, 48, 60, 0.08);
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--cta);
+  transition: background-color var(--transition-fast) var(--ease-standard),
+              color var(--transition-fast) var(--ease-standard),
+              box-shadow var(--transition-fast) var(--ease-standard),
+              transform var(--transition-fast) var(--ease-standard);
+}
+
+@media (min-width: 760px) {
+  .home-vipul-guide-card__link {
+    width: auto;
+    align-self: flex-start;
+  }
+}
+
+.home-vipul-guide-card__link:hover {
+  background-color: var(--cta);
+  color: var(--white);
+  box-shadow: 0 6px 16px rgba(197, 48, 60, 0.24);
+  transform: translateY(-1px);
+}
+
+.home-vipul-guide__footer {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-6);
+}
+
+@media (max-width: 479px) {
+  .home-vipul-guide__footer .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
