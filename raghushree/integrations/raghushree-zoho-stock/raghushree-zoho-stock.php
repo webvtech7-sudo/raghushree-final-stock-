@@ -24,7 +24,7 @@ function rgzs_defaults() {
 		'min_kg' => '1', 'step_kg' => '1', 'max_kg' => '0',
 		'cache_seconds' => 30, 'stock_field' => 'auto', 'warehouse_id' => '',
 		'after_paid' => 'salesorder', 'reserve_hours' => 72, 'pending_minutes' => 30,
-		'shipping_mode' => 'shiprocket_fallback', 'ship_rate_paise' => 0, 'shiprocket_max_kg' => '0',
+		'shipping_mode' => 'shiprocket_fallback', 'ship_rate_paise' => 0, 'shiprocket_max_kg' => '0', 'price_source' => 'packs_first',
 		'bag_kg' => '25', 'bag_length_cm' => '', 'bag_width_cm' => '', 'bag_height_cm' => '',
 	);
 }
@@ -176,6 +176,37 @@ function rgzs_rate_paise_per_kg( $meta, $item ) {
 	$kpu = (float) $meta['kg_per_unit']; if ( $kpu <= 0 ) { $kpu = 1; }
 	return (int) round( (float) ( $item['rate'] ?? 0 ) * 100 / $kpu );
 }
+/** ₹/kg tiers derived from the enabled Product Master packs: 5 kg ₹1000 → ₹200/kg from 0 kg, 25 kg ₹4500 → ₹180/kg from 25 kg, … */
+function rgzs_pack_tiers( $pid ) {
+	if ( ! function_exists( 'raghushree_master_variations' ) ) { return array(); }
+	$tiers = array();
+	foreach ( raghushree_master_variations( $pid ) as $key => $row ) {
+		if ( 'sample' === $key || empty( $row['enabled'] ) || (int) ( $row['price_paise'] ?? 0 ) <= 0 || ! preg_match( '/^(\d+(?:\.\d+)?)kg$/', (string) $key, $mm ) || (float) $mm[1] <= 0 ) { continue; }
+		$tiers[] = array( 'min_g' => (int) round( (float) $mm[1] * 1000 ), 'rate_paise_per_kg' => (int) round( (int) $row['price_paise'] / (float) $mm[1] ), 'label' => (string) $row['label'] );
+	}
+	usort( $tiers, function ( $a, $b ) { return $a['min_g'] <=> $b['min_g']; } );
+	if ( $tiers ) { $tiers[0]['min_g'] = 0; } // The smallest pack's ₹/kg also prices quantities below that pack size.
+	return array_values( $tiers );
+}
+/**
+ * Price source for a product, as ascending ₹/kg tiers. Order: the product's own "Price per kg" override, then (by setting)
+ * Product Master pack prices before or after the Zoho item's selling rate. Empty tiers = no price known.
+ */
+function rgzs_pricing( $pid, $meta, $item ) {
+	if ( (int) $meta['rate_paise'] > 0 ) { return array( 'source' => 'override', 'tiers' => array( array( 'min_g' => 0, 'rate_paise_per_kg' => (int) $meta['rate_paise'] ) ) ); }
+	$kpu = (float) $meta['kg_per_unit']; if ( $kpu <= 0 ) { $kpu = 1; }
+	$zoho_rate = (int) round( (float) ( $item['rate'] ?? 0 ) * 100 / $kpu );
+	$zoho = $zoho_rate > 0 ? array( array( 'min_g' => 0, 'rate_paise_per_kg' => $zoho_rate ) ) : array();
+	$packs = rgzs_pack_tiers( $pid );
+	$order = 'zoho_first' === ( rgzs_settings()['price_source'] ?? 'packs_first' ) ? array( 'zoho' => $zoho, 'packs' => $packs ) : array( 'packs' => $packs, 'zoho' => $zoho );
+	foreach ( $order as $source => $tiers ) { if ( $tiers ) { return array( 'source' => $source, 'tiers' => $tiers ); } }
+	return array( 'source' => 'none', 'tiers' => array() );
+}
+/** ₹/kg (paise) that applies to $grams: the highest tier whose minimum is reached; 0 when no price is known. */
+function rgzs_rate_for_grams( $tiers, $grams ) {
+	$rate = 0; foreach ( (array) $tiers as $t ) { if ( (int) $t['min_g'] <= (int) $grams ) { $rate = (int) $t['rate_paise_per_kg']; } else { break; } }
+	return $rate;
+}
 /** Available grams for a product = Zoho available (converted to kg) minus local holds for paid/pending orders. */
 function rgzs_product_stock( $pid, $fresh = false, $cache_only = false ) {
 	if ( ! rgzs_product_enabled( $pid ) ) { return array( 'ok' => false, 'error' => 'Custom quantity is not enabled for this product.' ); }
@@ -183,8 +214,8 @@ function rgzs_product_stock( $pid, $fresh = false, $cache_only = false ) {
 	if ( empty( $item['ok'] ) ) { return array( 'ok' => false, 'error' => $item['error'] ?? 'Stock unavailable.', 'item_id' => $m['item_id'] ); }
 	$kpu = (float) $m['kg_per_unit']; if ( $kpu <= 0 ) { $kpu = 1; }
 	$zoho_g = max( 0, (int) floor( $item['available_units'] * $kpu * 1000 + 0.000001 ) );
-	$reserved_g = rgzs_reserved_grams( $m['item_id'] );
-	return array( 'ok' => true, 'item_id' => (string) $m['item_id'], 'item_name' => $item['name'], 'unit' => $item['unit'], 'kg_per_unit' => $kpu, 'zoho_g' => $zoho_g, 'reserved_g' => $reserved_g, 'available_g' => max( 0, $zoho_g - $reserved_g ), 'rate_paise_per_kg' => rgzs_rate_paise_per_kg( $m, $item ), 'fetched_utc' => (int) $item['fetched_utc'] );
+	$reserved_g = rgzs_reserved_grams( $m['item_id'] ); $pricing = rgzs_pricing( $pid, $m, $item );
+	return array( 'ok' => true, 'item_id' => (string) $m['item_id'], 'item_name' => $item['name'], 'unit' => $item['unit'], 'kg_per_unit' => $kpu, 'zoho_g' => $zoho_g, 'reserved_g' => $reserved_g, 'available_g' => max( 0, $zoho_g - $reserved_g ), 'pricing' => $pricing, 'rate_paise_per_kg' => rgzs_rate_for_grams( $pricing['tiers'], 0 ), 'fetched_utc' => (int) $item['fetched_utc'] );
 }
 
 /* ------------------------------------------------------------------ *
@@ -335,21 +366,22 @@ function rgzs_quote_intercept() {
 	$stock = rgzs_product_stock( $pid, true );
 	if ( empty( $stock['ok'] ) ) { rgzs_fail( 'Live stock could not be checked right now. Please try again in a moment.', 502 ); }
 	if ( $grams > $stock['available_g'] ) { rgzs_fail( $stock['available_g'] > 0 ? sprintf( 'Only %1$s kg is available right now. Please enter %1$s kg or less.', rgzs_format_kg( $stock['available_g'] ) ) : 'This product is out of stock right now.', 400, array( 'available_g' => (int) $stock['available_g'] ) ); }
-	if ( $stock['rate_paise_per_kg'] < 1 ) { rgzs_fail( 'Pricing for this product is being confirmed. Please try again later.' ); }
+	$rate = rgzs_rate_for_grams( $stock['pricing']['tiers'], $grams );
+	if ( $rate < 1 ) { rgzs_log( 'quote_no_price', array( 'product_id' => $pid, 'hint' => 'Set a pack price in Product Master, a Price per kg in the Custom Quantity box, or a selling price on the Zoho item.' ) ); rgzs_fail( 'Pricing for this product is being confirmed. Please try again later.' ); }
 	$commerce = raghushree_product_commerce( $pid );
-	$product_paise = rgzs_product_paise( $stock['rate_paise_per_kg'], $grams );
+	$product_paise = rgzs_product_paise( $rate, $grams );
 	if ( $product_paise < 1 || $product_paise > 2000000000 ) { rgzs_fail( 'This quantity cannot be priced online.' ); }
 	$ship = rgzs_shipping( $pid, $grams, $pin, $product_paise );
 	if ( is_wp_error( $ship ) ) { rgzs_fail( $ship->get_error_message(), 'no_rate' === $ship->get_error_code() ? 502 : 400 ); }
 	$gst_bps = max( 0, min( 10000, (int) ( $commerce['gst_bps'] ?? 1800 ) ) );
 	$product_gst = raghushree_tax_paise( $product_paise, $gst_bps ); $shipping_gst = raghushree_tax_paise( $ship['rate_paise'], 1800 );
-	$quote = array( 'rate_paise' => (int) $ship['rate_paise'], 'courier_name' => $ship['courier_name'], 'courier_id' => $ship['courier_id'], 'product_paise' => $product_paise, 'product_gst_paise' => $product_gst, 'product_gst_bps' => $gst_bps, 'shipping_gst_paise' => $shipping_gst, 'shipping_gst_bps' => 1800, 'total_paise' => $product_paise + $product_gst + (int) $ship['rate_paise'] + $shipping_gst, 'hsn' => (string) ( $commerce['hsn'] ?? '' ), 'product_name' => get_the_title( $post ), 'option_name' => rgzs_format_kg( $grams ) . ' kg', 'custom_kg' => rgzs_format_kg( $grams ), 'available_g' => (int) $stock['available_g'], 'rate_paise_per_kg' => (int) $stock['rate_paise_per_kg'] );
+	$quote = array( 'rate_paise' => (int) $ship['rate_paise'], 'courier_name' => $ship['courier_name'], 'courier_id' => $ship['courier_id'], 'product_paise' => $product_paise, 'product_gst_paise' => $product_gst, 'product_gst_bps' => $gst_bps, 'shipping_gst_paise' => $shipping_gst, 'shipping_gst_bps' => 1800, 'total_paise' => $product_paise + $product_gst + (int) $ship['rate_paise'] + $shipping_gst, 'hsn' => (string) ( $commerce['hsn'] ?? '' ), 'product_name' => get_the_title( $post ), 'option_name' => rgzs_format_kg( $grams ) . ' kg', 'custom_kg' => rgzs_format_kg( $grams ), 'available_g' => (int) $stock['available_g'], 'rate_paise_per_kg' => $rate, 'tiers' => $stock['pricing']['tiers'] );
 	$option = 'custom_' . $grams . 'g';
 	$quote = apply_filters( 'raghushree_quote_result', $quote, $pid, $option, $pin ); // The payments snapshot filter ignores custom options; others may observe.
 	if ( empty( $quote['checkout_token'] ) && function_exists( 'rgpay_checkout_ready' ) && rgpay_checkout_ready() ) {
 		$ps = rgzs_payment_settings();
 		try { $token = bin2hex( random_bytes( 32 ) ); } catch ( Exception $e ) { $token = ''; }
-		$snapshot = array( 'product_id' => $pid, 'option' => $option, 'pin' => $pin, 'quote' => $quote, 'pack' => rgzs_virtual_pack( $pid, $grams, $quote, $ship, $commerce ), 'mode' => $ps['mode'] ?? 'test', 'pickup_pincode' => $ps['pickup_pincode'] ?? '208001', 'quoted_utc' => gmdate( 'Y-m-d H:i:s' ), 'rgzs' => array( 'grams' => $grams, 'item_id' => $stock['item_id'], 'kg_per_unit' => $stock['kg_per_unit'], 'rate_paise_per_kg' => (int) $stock['rate_paise_per_kg'], 'zoho_g' => (int) $stock['zoho_g'], 'reserved_g' => (int) $stock['reserved_g'], 'ship_source' => $ship['source'] ) );
+		$snapshot = array( 'product_id' => $pid, 'option' => $option, 'pin' => $pin, 'quote' => $quote, 'pack' => rgzs_virtual_pack( $pid, $grams, $quote, $ship, $commerce ), 'mode' => $ps['mode'] ?? 'test', 'pickup_pincode' => $ps['pickup_pincode'] ?? '208001', 'quoted_utc' => gmdate( 'Y-m-d H:i:s' ), 'rgzs' => array( 'grams' => $grams, 'item_id' => $stock['item_id'], 'kg_per_unit' => $stock['kg_per_unit'], 'rate_paise_per_kg' => $rate, 'price_source' => $stock['pricing']['source'], 'zoho_g' => (int) $stock['zoho_g'], 'reserved_g' => (int) $stock['reserved_g'], 'ship_source' => $ship['source'] ) );
 		if ( $token && set_transient( 'rgpay_q_' . hash( 'sha256', $token ), $snapshot, 15 * MINUTE_IN_SECONDS ) ) { $quote['checkout_token'] = $token; }
 	}
 	wp_send_json_success( $quote );
@@ -420,7 +452,7 @@ function rgzs_stock_ajax() {
 	if ( ! rgzs_ready() || ! rgzs_product_enabled( $pid ) ) { rgzs_fail( 'Custom quantities are not available for this product.' ); }
 	$stock = rgzs_product_stock( $pid, false );
 	if ( empty( $stock['ok'] ) ) { rgzs_fail( 'Live stock could not be checked. Please try again in a moment.', 502 ); }
-	wp_send_json_success( array( 'available_g' => (int) $stock['available_g'], 'rate_paise_per_kg' => (int) $stock['rate_paise_per_kg'], 'fetched_utc' => (int) $stock['fetched_utc'] ) );
+	wp_send_json_success( array( 'available_g' => (int) $stock['available_g'], 'rate_paise_per_kg' => (int) $stock['rate_paise_per_kg'], 'tiers' => $stock['pricing']['tiers'], 'fetched_utc' => (int) $stock['fetched_utc'] ) );
 }
 add_action( 'wp_ajax_rgzs_stock', 'rgzs_stock_ajax' );
 add_action( 'wp_ajax_nopriv_rgzs_stock', 'rgzs_stock_ajax' );
@@ -516,8 +548,8 @@ function rgzs_frontend_config( $pid ) {
 	$s = rgzs_settings(); $rules = rgzs_product_rules( $pid ); $stock = rgzs_product_stock( $pid, false, true );
 	return array( 'products' => array( (string) $pid => array(
 		'enabled' => true, 'min_g' => $rules['min_g'], 'step_g' => $rules['step_g'], 'max_g' => $rules['max_g'], 'show_stock' => ! empty( $s['show_stock'] ),
-		'stock_ok' => ! empty( $stock['ok'] ), 'available_g' => (int) ( $stock['available_g'] ?? 0 ), 'rate_paise_per_kg' => (int) ( $stock['rate_paise_per_kg'] ?? 0 ), 'fetched_utc' => (int) ( $stock['fetched_utc'] ?? 0 ), 'stock_msg' => empty( $stock['ok'] ) ? 'Checking live stock…' : '',
-		'labels' => array( 'quantity' => 'Quantity (kg)', 'available' => 'Available now: %s kg', 'in_stock' => 'In stock', 'only' => 'Only %s kg available right now. Please enter %s kg or less.', 'out' => 'Out of stock right now. Please check back soon.', 'checking' => 'Checking live stock…', 'unavailable' => 'Live stock could not be checked. Please try again in a moment.', 'note' => 'Enter any quantity in kg. Live stock is checked before checkout.', 'invalid' => 'Enter a quantity in kg.', 'checking_quote' => 'Checking stock and shipping…', 'sample' => 'Order free sample instead', 'sample_note' => 'A free sample will be sent; you pay only shipping and GST.', 'decrease' => 'Decrease quantity', 'increase' => 'Increase quantity' ),
+		'stock_ok' => ! empty( $stock['ok'] ), 'available_g' => (int) ( $stock['available_g'] ?? 0 ), 'rate_paise_per_kg' => (int) ( $stock['rate_paise_per_kg'] ?? 0 ), 'tiers' => $stock['pricing']['tiers'] ?? rgzs_pricing( $pid, rgzs_product_meta( $pid ), array() )['tiers'], 'fetched_utc' => (int) ( $stock['fetched_utc'] ?? 0 ), 'stock_msg' => empty( $stock['ok'] ) ? 'Checking live stock…' : '',
+		'labels' => array( 'quantity' => 'Quantity (kg)', 'available' => 'Available now: %s kg', 'in_stock' => 'In stock', 'only' => 'Only %s kg available right now. Please enter %s kg or less.', 'out' => 'Out of stock right now. Please check back soon.', 'checking' => 'Checking live stock…', 'unavailable' => 'Live stock could not be checked. Please try again in a moment.', 'note' => 'Enter any quantity in kg. Live stock is checked before checkout.', 'invalid' => 'Enter a quantity in kg.', 'checking_quote' => 'Checking stock and shipping…', 'rate_note' => '%1$s per kg × %2$s kg = %3$s before GST and shipping.', 'sample' => 'Order free sample instead', 'sample_note' => 'A free sample will be sent; you pay only shipping and GST.', 'decrease' => 'Decrease quantity', 'increase' => 'Increase quantity' ),
 	) ) );
 }
 function rgzs_inline_css() {
@@ -570,6 +602,8 @@ function rgzs_meta_box_render( $post ) {
 	<input type="hidden" name="rgzs_item_name" id="rgzs-item-name" value="<?php echo esc_attr( $m['item_name'] ); ?>"><input type="hidden" name="rgzs_item_unit" id="rgzs-item-unit" value="<?php echo esc_attr( $m['item_unit'] ); ?>">
 	<span class="description" id="rgzs-item-label"><?php echo $m['item_name'] ? esc_html( $m['item_name'] . ( $m['item_unit'] ? ' (' . $m['item_unit'] . ')' : '' ) ) : 'No item mapped.'; ?></span></p>
 	<?php if ( $live ) : ?><p class="description" style="padding:6px 8px;background:#f6f7f7;border-left:3px solid <?php echo ! empty( $live['ok'] ) ? '#1d7a3a' : '#b32d2e'; ?>"><?php if ( ! empty( $live['ok'] ) ) : ?><strong>Zoho now:</strong> <?php echo esc_html( rtrim( rtrim( number_format( $live['available_units'], 3, '.', '' ), '0' ), '.' ) . ' ' . ( $live['unit'] ?: 'units' ) ); ?> available, rate ₹<?php echo esc_html( number_format( $live['rate'], 2 ) ); ?>/<?php echo esc_html( $live['unit'] ?: 'unit' ); ?><?php else : ?><?php echo esc_html( $live['error'] ); ?><?php endif; ?></p><?php endif; ?>
+	<?php $pricing = rgzs_pricing( $post->ID, $m, is_array( $live ) ? $live : array() ); ?>
+	<p class="description" style="padding:6px 8px;background:#f6f7f7;border-left:3px solid <?php echo $pricing['tiers'] ? '#1d7a3a' : '#b32d2e'; ?>"><?php if ( $pricing['tiers'] ) : ?><strong>Price:</strong> <?php $parts = array(); foreach ( $pricing['tiers'] as $t ) { $parts[] = '₹' . number_format( $t['rate_paise_per_kg'] / 100, 2 ) . '/kg' . ( $t['min_g'] > 0 ? ' from ' . rgzs_format_kg( $t['min_g'] ) . ' kg' : '' ); } echo esc_html( implode( ', ', $parts ) ); ?> — from <?php echo esc_html( array( 'override' => 'the Price per kg below', 'packs' => 'Product Master pack prices', 'zoho' => 'the Zoho item\'s selling price' )[ $pricing['source'] ] ?? $pricing['source'] ); ?>.<?php else : ?><strong>No price yet</strong> — the page shows "—" and quotes are refused. Enter a pack price in Product Master, a Price per kg below, or a selling price on the Zoho item.<?php endif; ?></p>
 	<p><label>kg per Zoho unit<br><input type="text" name="rgzs_kg_per_unit" id="rgzs-kpu" value="<?php echo esc_attr( $m['kg_per_unit'] ); ?>" style="width:100%"></label><span class="description">1 if the Zoho unit is kg; 25 for 25-kg bags; 1000 for MT.</span></p>
 	<p><label>Price per kg before GST (₹) — optional<br><input type="text" name="rgzs_rate" value="<?php echo esc_attr( $rupees( $m['rate_paise'] ) ); ?>" placeholder="Blank = Zoho selling price" style="width:100%"></label></p>
 	<p><label>Flat shipping per kg (₹) — optional<br><input type="text" name="rgzs_ship_rate" value="<?php echo esc_attr( $rupees( $m['ship_rate_paise'] ) ); ?>" placeholder="Blank = global setting" style="width:100%"></label></p>
@@ -634,6 +668,7 @@ function rgzs_save_settings_admin() {
 	$after = isset( $_POST['after_paid'] ) ? sanitize_key( wp_unslash( $_POST['after_paid'] ) ) : 'salesorder'; $s['after_paid'] = in_array( $after, array( 'salesorder', 'none' ), true ) ? $after : 'salesorder';
 	$mode = isset( $_POST['shipping_mode'] ) ? sanitize_key( wp_unslash( $_POST['shipping_mode'] ) ) : 'shiprocket_fallback'; $s['shipping_mode'] = in_array( $mode, array( 'shiprocket_fallback', 'per_kg', 'none' ), true ) ? $mode : 'shiprocket_fallback';
 	$paise = rgzs_rupees_to_paise( isset( $_POST['ship_rate'] ) ? wp_unslash( $_POST['ship_rate'] ) : '' ); if ( false !== $paise ) { $s['ship_rate_paise'] = $paise; }
+	$src = isset( $_POST['price_source'] ) ? sanitize_key( wp_unslash( $_POST['price_source'] ) ) : 'packs_first'; $s['price_source'] = in_array( $src, array( 'packs_first', 'zoho_first' ), true ) ? $src : 'packs_first';
 	update_option( RGZS_OPTION, $s, false );
 	wp_safe_redirect( rgzs_admin_url( array( 'saved' => '1' ) ) ); exit;
 }
@@ -689,6 +724,7 @@ function rgzs_settings_screen() {
 		<tr><th scope="row">Quantity rules</th><td><label>Minimum kg <input type="text" name="min_kg" value="<?php echo esc_attr( $s['min_kg'] ); ?>" size="6"></label> &nbsp; <label>Step kg <input type="text" name="step_kg" value="<?php echo esc_attr( $s['step_kg'] ); ?>" size="6"></label> &nbsp; <label>Maximum kg per order <input type="text" name="max_kg" value="<?php echo esc_attr( $s['max_kg'] ); ?>" size="6"></label><br><span class="description">Step 1 = whole kilograms; 0.5 allows half kilos. Maximum 0 = limited only by available stock.</span></td></tr>
 		<tr><th scope="row">Stock figure</th><td><select name="stock_field"><?php foreach ( array( 'auto' => 'Auto (most conservative of available-for-sale / available / on hand)', 'available_for_sale_stock' => 'Available for sale (accounting)', 'actual_available_for_sale_stock' => 'Available for sale (physical)', 'available_stock' => 'Available stock (accounting)', 'actual_available_stock' => 'Available stock (physical)', 'stock_on_hand' => 'Stock on hand' ) as $k => $label ) : ?><option value="<?php echo esc_attr( $k ); ?>" <?php selected( $s['stock_field'], $k ); ?>><?php echo esc_html( $label ); ?></option><?php endforeach; ?></select> &nbsp; <label>Warehouse ID (optional) <input type="text" name="warehouse_id" value="<?php echo esc_attr( $s['warehouse_id'] ); ?>" size="18"></label> &nbsp; <label>Cache seconds <input type="number" name="cache_seconds" min="5" max="3600" value="<?php echo esc_attr( (int) $s['cache_seconds'] ); ?>" size="5"></label><br><span class="description">Page views use the cached figure; every quote and every checkout asks Zoho again before accepting the quantity.</span></td></tr>
 		<tr><th scope="row">After payment</th><td><select name="after_paid"><option value="salesorder" <?php selected( $s['after_paid'], 'salesorder' ); ?>>Create and confirm a Zoho Sales Order (commits the stock in Zoho)</option><option value="none" <?php selected( $s['after_paid'], 'none' ); ?>>Nothing — I update Zoho myself</option></select><br><label>Hold paid quantity locally for <input type="number" name="reserve_hours" min="1" max="720" value="<?php echo esc_attr( (int) $s['reserve_hours'] ); ?>" size="4"> hours</label> &nbsp; <label>Hold while paying for <input type="number" name="pending_minutes" min="5" max="180" value="<?php echo esc_attr( (int) $s['pending_minutes'] ); ?>" size="4"> minutes</label><br><span class="description">Holds are subtracted from the Zoho figure until the sales order is confirmed (or you mark the order synced), so two customers cannot both buy the last bag.</span></td></tr>
+		<tr><th scope="row">Price per kg</th><td><select name="price_source"><option value="packs_first" <?php selected( $s['price_source'] ?? 'packs_first', 'packs_first' ); ?>>Product Master pack prices first, then the Zoho item's selling price</option><option value="zoho_first" <?php selected( $s['price_source'] ?? 'packs_first', 'zoho_first' ); ?>>Zoho item's selling price first, then Product Master pack prices</option></select><br><span class="description">A product's own "Price per kg" in its Custom Quantity box always wins. Pack prices become ₹/kg tiers: with 5 kg at ₹1000 and 25 kg at ₹4500, 1–24 kg are priced at ₹200/kg and 25 kg or more at ₹180/kg. The Zoho rate is divided by "kg per Zoho unit".</span></td></tr>
 		<tr><th scope="row">Shipping for custom quantities</th><td><select name="shipping_mode"><option value="shiprocket_fallback" <?php selected( $s['shipping_mode'], 'shiprocket_fallback' ); ?>>Shiprocket live rate, then flat ₹/kg if no courier</option><option value="per_kg" <?php selected( $s['shipping_mode'], 'per_kg' ); ?>>Flat ₹/kg only</option><option value="none" <?php selected( $s['shipping_mode'], 'none' ); ?>>No online shipping charge (arranged after payment)</option></select> &nbsp; <label>Flat rate ₹ per kg <input type="text" name="ship_rate" value="<?php echo esc_attr( $rupees ); ?>" size="6"></label> &nbsp; <label>Skip Shiprocket above kg <input type="text" name="shiprocket_max_kg" value="<?php echo esc_attr( $s['shiprocket_max_kg'] ); ?>" size="5"></label><br><span class="description">Set a flat ₹/kg so heavy orders (e.g. 110 kg) always get a price even when no courier serves that weight. 18% GST is added to shipping as before.</span></td></tr>
 		<tr><th scope="row">Default bag for courier sizing</th><td><label>kg <input type="text" name="bag_kg" value="<?php echo esc_attr( $s['bag_kg'] ); ?>" size="4"></label> <label>L cm <input type="text" name="bag_length_cm" value="<?php echo esc_attr( $s['bag_length_cm'] ); ?>" size="4"></label> <label>W cm <input type="text" name="bag_width_cm" value="<?php echo esc_attr( $s['bag_width_cm'] ); ?>" size="4"></label> <label>H cm <input type="text" name="bag_height_cm" value="<?php echo esc_attr( $s['bag_height_cm'] ); ?>" size="4"></label><br><span class="description">Used only when a product has no pack measurements in Product Master. Bags are stacked (height × number of bags) for the Shiprocket volumetric estimate.</span></td></tr>
 	</table>

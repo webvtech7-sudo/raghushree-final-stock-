@@ -17,7 +17,7 @@ function wp_unslash( $v ) { return $v; } function sanitize_text_field( $v ) { re
 function wp_json_encode( $v ) { return json_encode( $v ); }
 // Theme helpers used by the plugin.
 function raghushree_product_commerce( $id ) { return array( 'type' => 'polymer', 'gst_bps' => 1800, 'hsn' => '3902' ); }
-function raghushree_master_variations( $id ) { return array( '5kg' => array( 'weight_kg' => '5.2', 'length_cm' => '40', 'width_cm' => '30', 'height_cm' => '10' ), '25kg' => array( 'weight_kg' => '25.5', 'length_cm' => '80', 'width_cm' => '50', 'height_cm' => '15' ), 'sample' => array() ); }
+function raghushree_master_variations( $id ) { $rows = array( '5kg' => array( 'label' => '5 kg', 'weight_kg' => '5.2', 'length_cm' => '40', 'width_cm' => '30', 'height_cm' => '10' ), '25kg' => array( 'label' => '25 kg', 'weight_kg' => '25.5', 'length_cm' => '80', 'width_cm' => '50', 'height_cm' => '15' ), 'sample' => array() ); foreach ( $GLOBALS['pack_prices'] ?? array() as $k => $paise ) { $rows[ $k ]['price_paise'] = $paise; $rows[ $k ]['enabled'] = true; } return $rows; }
 function raghushree_tax_paise( $paise, $bps ) { return intdiv( (int) $paise * (int) $bps + 5000, 10000 ); }
 function rgpay_settings() { return array( 'mode' => 'test' ); }
 // Zoho Books plugin surface: pretend connected and return a canned item.
@@ -80,6 +80,26 @@ expect( 8500 === $stock['rate_paise_per_kg'], 'Rs 2125 per bag -> Rs 85 per kg' 
 $calls = count( $GLOBALS['api'] ); rgzs_product_stock( 7, false ); expect( count( $GLOBALS['api'] ) === $calls, 'cached read does not call Zoho' ); rgzs_product_stock( 7, true ); expect( count( $GLOBALS['api'] ) === $calls + 1, 'fresh read calls Zoho' );
 $GLOBALS['meta'][7]['_rgzs_product']['rate_paise'] = 9000; delete_transient( rgzs_item_cache_key( 'I1' ) );
 expect( 9000 === rgzs_product_stock( 7, true )['rate_paise_per_kg'], 'WordPress price per kg overrides the Zoho rate' );
+// Pricing fallbacks — the live-site case: Zoho item has no selling price, Product Master has 5 kg at Rs 1000.
+$GLOBALS['meta'][7]['_rgzs_product']['rate_paise'] = 0; $GLOBALS['pack_prices'] = array( '5kg' => 100000 );
+$GLOBALS['zoho_response']['item']['rate'] = 0; delete_transient( rgzs_item_cache_key( 'I1' ) );
+$stock = rgzs_product_stock( 7, true );
+expect( 'packs' === $stock['pricing']['source'] && 20000 === $stock['rate_paise_per_kg'], 'no Zoho rate -> Rs 1000 per 5 kg pack = Rs 200 per kg' );
+expect( 60000 === rgzs_product_paise( rgzs_rate_for_grams( $stock['pricing']['tiers'], 3000 ), 3000 ), '3 kg at Rs 200 = Rs 600' );
+$GLOBALS['pack_prices'] = array( '5kg' => 100000, '25kg' => 450000 ); // volume tier: Rs 180 per kg from 25 kg
+$tiers = rgzs_pricing( 7, rgzs_product_meta( 7 ), array( 'rate' => 0 ) )['tiers'];
+expect( 2 === count( $tiers ) && 0 === $tiers[0]['min_g'] && 25000 === $tiers[1]['min_g'], 'tiers ascend and the smallest pack prices from 0 kg' );
+expect( 20000 === rgzs_rate_for_grams( $tiers, 3000 ) && 20000 === rgzs_rate_for_grams( $tiers, 24000 ) && 18000 === rgzs_rate_for_grams( $tiers, 25000 ) && 18000 === rgzs_rate_for_grams( $tiers, 110000 ), 'rate follows the highest pack tier reached' );
+expect( 0 === rgzs_rate_for_grams( array(), 3000 ), 'no tiers -> no rate' );
+$GLOBALS['pack_prices'] = array(); expect( 'none' === rgzs_pricing( 7, rgzs_product_meta( 7 ), array( 'rate' => 0 ) )['source'], 'no price anywhere -> none' );
+$GLOBALS['pack_prices'] = array( '5kg' => 100000 );
+expect( 'packs' === rgzs_pricing( 7, rgzs_product_meta( 7 ), array( 'rate' => 2125 ) )['source'], 'default: pack prices win over the Zoho rate' );
+$GLOBALS['options'][ RGZS_OPTION ]['price_source'] = 'zoho_first';
+expect( 'zoho' === rgzs_pricing( 7, rgzs_product_meta( 7 ), array( 'rate' => 2125 ) )['source'] && 'packs' === rgzs_pricing( 7, rgzs_product_meta( 7 ), array( 'rate' => 0 ) )['source'], 'zoho_first uses the Zoho rate when present, packs otherwise' );
+$GLOBALS['meta'][7]['_rgzs_product']['rate_paise'] = 9000;
+expect( 'override' === rgzs_pricing( 7, rgzs_product_meta( 7 ), array( 'rate' => 2125 ) )['source'], 'per-product Price per kg always wins' );
+unset( $GLOBALS['options'][ RGZS_OPTION ]['price_source'] ); $GLOBALS['pack_prices'] = array(); $GLOBALS['zoho_response']['item']['rate'] = 2125; delete_transient( rgzs_item_cache_key( 'I1' ) );
+
 $GLOBALS['meta'][7]['_rgzs_product']['enabled'] = 'no';
 expect( ! rgzs_product_enabled( 7 ), 'per-product off switch' );
 $GLOBALS['meta'][7]['_rgzs_product']['enabled'] = 'inherit'; $GLOBALS['options'][ RGZS_OPTION ]['enabled'] = false;

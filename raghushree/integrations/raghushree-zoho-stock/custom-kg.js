@@ -14,7 +14,8 @@
   const products = cfg.products || {};
   const money = (paise) => '₹' + (Number(paise) / 100).toFixed(2);
   const fmtKg = (g) => String(Math.round(Number(g)) / 1000);
-  const fill = (tpl, v) => String(tpl || '').split('%s').join(v);
+  // '%s' takes the first value (every occurrence); '%1$s', '%2$s', … are positional.
+  const fill = (tpl, ...vals) => String(tpl || '').replace(/%(\d+)\$s|%s/g, (m, n) => String(vals[n ? Math.min(Number(n) - 1, vals.length - 1) : 0] ?? ''));
   const parseKg = (raw) => {
     const m = /^(\d{1,6})(?:[.,](\d{1,3}))?$/.exec(String(raw).trim());
     if (!m) return NaN;
@@ -74,8 +75,10 @@
       return false;
     }
     hidden.value = 'custom_' + g + 'g';
-    if (price) price.textContent = p.rate_paise_per_kg > 0 ? money(Math.round(p.rate_paise_per_kg * g / 1000)) : '—';
-    if (note) note.textContent = L.note || '';
+    const rate = rateFor(p, g);
+    const productPaise = rate > 0 ? Math.round((rate * g + 500) / 1000) : 0;
+    if (price) price.textContent = rate > 0 ? money(productPaise) : '—';
+    if (note) note.textContent = rate > 0 && L.rate_note ? fill(L.rate_note, money(rate), fmtKg(g), money(productPaise)) + ' ' + (L.note || '') : (L.note || '');
     let ok = true;
     let msg = '';
     let st = 'ok';
@@ -94,6 +97,13 @@
   function applyStock(state, d) {
     if (typeof d.available_g === 'number') { state.stockOk = true; state.availableG = d.available_g; state.stockMsg = ''; }
     if (typeof d.rate_paise_per_kg === 'number' && d.rate_paise_per_kg > 0) state.p.rate_paise_per_kg = d.rate_paise_per_kg;
+    if (Array.isArray(d.tiers) && d.tiers.length) state.p.tiers = d.tiers;
+  }
+  // ₹/kg for a quantity: the highest pack tier whose minimum is reached (mirrors rgzs_rate_for_grams on the server).
+  function rateFor(p, g) {
+    let rate = 0;
+    if (Array.isArray(p.tiers)) { for (const t of p.tiers) { if (Number(t.min_g) <= g) rate = Number(t.rate_paise_per_kg) || 0; else break; } }
+    return rate > 0 ? rate : (Number(p.rate_paise_per_kg) || 0);
   }
   async function refresh(state, force) {
     const now = Date.now();

@@ -29,7 +29,7 @@ No theme files are changed. Everything is a plugin that steps in front of the th
 
    On **Settings → Raghushree Zoho Books** click *Revoke and re-authorize*, paste the new code and click *Exchange code*. Both plugins share the refreshed token from then on. (Zoho error code 57 in the log means this step is still pending.)
 3. **Products → Custom Quantity** (under the Products menu in the admin sidebar): tick *Enable*, set the quantity rules, the **flat ₹/kg freight** fallback and check the Status table shows everything green. Use *Test an item ID* to see a live stock figure.
-4. **Map each product**: edit the product → *Custom Quantity — Zoho Stock* box → search the Zoho item by name, pick it, set **kg per Zoho unit** (1 if the item is tracked in kg, 25 for 25-kg bags, 1000 for MT), optionally a WordPress price per kg (otherwise the Zoho selling price is used). Keep **at least one pack enabled in Product Master** — the theme only renders the order form when a pack is enabled, and the largest pack's measurements size the courier quote.
+4. **Map each product**: edit the product → *Custom Quantity — Zoho Stock* box → search the Zoho item by name, pick it, set **kg per Zoho unit** (1 if the item is tracked in kg, 25 for 25-kg bags, 1000 for MT), optionally a WordPress price per kg (otherwise the Product Master pack prices, then the Zoho selling price, are used — the box shows which one applies). Keep **at least one pack enabled in Product Master** — the theme only renders the order form when a pack is enabled, and the largest pack's measurements size the courier quote.
 5. Visit the product page: the dropdown is replaced by **Quantity (kg)** with *Available now: 100 kg*.
 
 ## How the numbers work
@@ -37,7 +37,7 @@ No theme files are changed. Everything is a plugin that steps in front of the th
 | Value | Source |
 | --- | --- |
 | Available kg | Zoho item (`available_for_sale_stock`, most conservative of accounting/physical by default; configurable field and warehouse) × kg-per-unit − local holds |
-| Price | Product's *Price per kg* if set, else Zoho item selling rate ÷ kg-per-unit; × kg, rounded to the paise |
+| Price | Product's *Price per kg* if set; otherwise (by the *Price per kg* setting) **Product Master pack prices first** (5 kg at ₹1000 → ₹200/kg; several enabled packs become volume tiers, e.g. 25 kg at ₹4500 → ₹180/kg from 25 kg) and then the Zoho item's selling rate ÷ kg-per-unit. × kg, rounded to the paise. The page shows the ₹/kg, the kg and the total live as the quantity changes |
 | Product GST | Product Master GST % (basis points) exactly as for fixed packs |
 | Shipping | *Shiprocket live rate, then flat ₹/kg* (default), *flat ₹/kg only*, or *none*. Package = largest configured pack scaled to the quantity (bags stacked). 18% GST on shipping as before |
 | Order total | product + product GST + shipping + shipping GST — all computed server-side and re-verified at checkout start |
