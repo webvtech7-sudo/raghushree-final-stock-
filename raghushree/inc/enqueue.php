@@ -244,24 +244,6 @@ function raghushree_enqueue_assets() {
 		);
 	}
 
-	if ( function_exists( 'raghushree_is_vipul_pipes_page' ) && raghushree_is_vipul_pipes_page() ) {
-		wp_enqueue_style(
-			'raghushree-vipul-pipes',
-			$uri . '/assets/css/vipul-pipes.css',
-			array( 'raghushree-components' ),
-			raghushree_asset_version( 'assets/css/vipul-pipes.css' )
-		);
-		wp_enqueue_script(
-			'raghushree-vipul-pipes',
-			$uri . '/assets/js/vipul-pipes.js',
-			array(),
-			raghushree_asset_version( 'assets/js/vipul-pipes.js' ),
-			array(
-				'in_footer' => true,
-				'strategy'  => 'defer',
-			)
-		);
-	}
 }
 add_action( 'wp_enqueue_scripts', 'raghushree_enqueue_assets' );
 

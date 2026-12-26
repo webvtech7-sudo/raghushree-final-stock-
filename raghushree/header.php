@@ -16,13 +16,11 @@ $raghushree_about_url     = raghushree_get_page_url( 'about' );
 $raghushree_contact_url   = raghushree_get_page_url( 'contact' );
 $raghushree_quote_url     = raghushree_get_enquiry_url( array( 'enquiry_type' => 'Request a Quotation' ) );
 $raghushree_whatsapp_url  = raghushree_get_whatsapp_url();
-$raghushree_vipul_url     = function_exists( 'raghushree_get_vipul_pipes_url' ) ? raghushree_get_vipul_pipes_url() : raghushree_get_page_url( 'vipul-pipes' );
 
 $is_home_active     = is_front_page();
 $is_products_active = is_post_type_archive( 'products' ) || is_singular( 'products' ) || is_tax( array( 'polymer_category', 'material_grade', 'material_form' ) ) || is_page_template( 'page-templates/template-products.php' );
 $is_about_active    = is_page_template( 'page-templates/template-about.php' ) || is_page( 'about' );
 $is_contact_active  = is_page_template( 'page-templates/template-contact.php' ) || is_page( 'contact' );
-$is_vipul_active    = function_exists( 'raghushree_is_vipul_pipes_page' ) && raghushree_is_vipul_pipes_page();
 ?><!doctype html>
 <html <?php language_attributes(); ?>>
 <head>
@@ -112,39 +110,6 @@ $is_vipul_active    = function_exists( 'raghushree_is_vipul_pipes_page' ) && rag
 		</nav>
 
 		<div class="site-header__actions">
-			<div class="vipul-header-entry" data-vipul-entry-wrap>
-				<a
-					class="btn btn--dark btn--sm vipul-header-entry__btn<?php echo $is_vipul_active ? ' is-active' : ''; ?>"
-					href="<?php echo esc_url( $raghushree_vipul_url ); ?>"
-					data-vipul-entry
-					aria-describedby="vipul-header-tooltip"
-					<?php echo $is_vipul_active ? ' aria-current="page"' : ''; ?>
-				>
-					<span class="vipul-header-entry__dot" aria-hidden="true"></span>
-					<span>विपुल पाइप्स</span>
-				</a>
-				<div
-					class="vipul-header-tooltip"
-					id="vipul-header-tooltip"
-					role="status"
-					aria-live="polite"
-					data-vipul-tooltip
-					data-vipul-active="<?php echo $is_vipul_active ? '1' : '0'; ?>"
-					hidden
-				>
-					<span class="vipul-header-tooltip__caret" aria-hidden="true"></span>
-					<span class="vipul-header-tooltip__text">खेती और सिंचाई के लिए विपुल पाइप्स के उत्पाद यहाँ देखें।</span>
-					<button
-						type="button"
-						class="vipul-header-tooltip__close"
-						data-vipul-tooltip-close
-						aria-label="<?php esc_attr_e( 'Dismiss VIPUL Pipes notice', 'raghushree' ); ?>"
-					>
-						<?php echo raghushree_icon( 'close' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-					</button>
-				</div>
-			</div>
-
 			<div class="site-header__cta">
 				<a class="btn btn--primary btn--sm" href="<?php echo esc_url( $raghushree_quote_url ); ?>">
 					<span><?php esc_html_e( 'Request a Quote', 'raghushree' ); ?></span>
@@ -274,12 +239,6 @@ $is_vipul_active    = function_exists( 'raghushree_is_vipul_pipes_page' ) && rag
 								<a class="mobile-nav__sublink" href="<?php echo esc_url( raghushree_get_products_url( array( 'polymer_cat' => $slug ) ) ); ?>"><span><?php echo esc_html( $category['title'] ); ?></span><?php echo raghushree_icon( 'chevron-right' ); ?></a>
 							<?php endforeach; ?>
 						</div>
-					</li>
-					<li>
-						<a class="mobile-nav__link<?php echo $is_vipul_active ? ' is-active' : ''; ?>" href="<?php echo esc_url( $raghushree_vipul_url ); ?>">
-							<span>विपुल पाइप्स (VIPUL Pipes)</span>
-							<?php echo raghushree_icon( 'arrow-right' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-						</a>
 					</li>
 					<li>
 						<a class="mobile-nav__link<?php echo $is_about_active ? ' is-active' : ''; ?>" href="<?php echo esc_url( $raghushree_about_url ); ?>">
