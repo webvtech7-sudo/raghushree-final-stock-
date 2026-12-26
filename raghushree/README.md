@@ -9,6 +9,33 @@ Custom WordPress theme built specifically for **Raghushree (`Raghushree Plast Pr
 > **Changing any text, card, image, button or price:** [Content editing guide](docs/CONTENT-EDITING-GUIDE.md) lists, section by section and card by card, exactly where every piece of content lives and how to change it.
 >
 > **Current status:** the code and mocked tests are present, but the payment flow has not been verified end-to-end on the deployed WordPress site with the merchant's actual accounts. Keep live checkout disabled until staging and controlled live checks are complete. Shiprocket is used for **quotes only**; orders and delivery are managed manually in WordPress.
+>
+> **Two websites, one engine (see [§0](#0-two-websites-raghushree-quote-only-and-vipul-pipes-online-payment)):** this theme now runs the **quote-only** Raghushree raw-materials site. VIPUL Pipes (विपुल पाइप्स) has moved to its own domain with the sister theme in [`../vipul-pipes/`](../vipul-pipes/README.md), which runs the **Razorpay** checkout. Both sites share the same plugins.
+
+---
+
+## 0. Two websites: Raghushree (quote-only) and VIPUL Pipes (online payment)
+
+| | Raghushree site (this theme, `raghushree/`) | VIPUL Pipes site (`vipul-pipes/` theme) |
+| --- | --- | --- |
+| Products | Polymer granules & resin (plus any pipe products already in the catalog) | PVC Tubing, PVC Suction Pipes, Lay Flat Pipes, Industrial Hoses |
+| Product page | kg / pack → price → delivery PIN → **Get quote** | kg / pack → price → delivery PIN → **Buy now** → Razorpay |
+| What is created | `rgpay_order` with status `quote_requested` + Zoho Books **estimate** (quotation PDF) — no payment, no stock hold | `rgpay_order` `pending` → `paid`, Razorpay payment, Zoho stock hold → Zoho Books estimate |
+| Set by | `define( 'RAGHUSHREE_CHECKOUT_FLOW', 'quote' )` in `functions.php` | `define( 'RAGHUSHREE_CHECKOUT_FLOW', 'pay' )` in `functions.php` |
+| Plugins (identical copies) | Raghushree Payments & Orders ≥ 0.4.0, Zoho Books ≥ 0.2.0, Zoho Stock ≥ 0.2.0, Account, Product Access | same |
+
+**Raghushree site after the split**
+
+- The old `/vipul-pipes/` page, its sections, assets and image slots are removed from this theme. Set **Appearance → Customize → Raghushree Company & Contact → "VIPUL Pipes website URL"** to the new domain: the old `/vipul-pipes/` URL 301-redirects there, the home hero "Explore Pipe Range" button and the catalog sidebar "Buy VIPUL Pipes online →" link point to it. Leave it empty to keep pipe links on this site.
+- **Products → Payment & Shipping Setup** shows a *quote-only* notice. Razorpay keys are ignored on this site; Shiprocket credentials and the pickup PIN are still used for the delivery estimate shown in the quotation.
+- Customers see the quotation on the `[rgzb_confirm]` page (status *Quotation requested*) and in **My account → Orders** (*Quote requested* pill). Staff follow up from Zoho Books.
+
+**VIPUL Pipes site (new domain)**
+
+1. Upload `vipul-pipes/` as the theme and the same plugin ZIPs (`plugin/` folder) — activate Payments & Orders, Zoho Books, Zoho Stock, Account.
+2. **Appearance → VIPUL Pipes Setup** → follow the 4 cards: Customizer company details, **New Catalog Setup** (creates only the four pipe categories), **Payment & Shipping Setup** (Razorpay + Shiprocket + pickup PIN, ₹/kg flat rate if used), images.
+3. **Appearance → Customize → VIPUL Pipes Company & Contact → "Raghushree Plast website URL"** adds the "Raghushree Plast" cross-link in the header, mobile menu, footer and About page.
+4. Test in incognito: product → quantity → PIN → **Check** → total → **Buy now** → Razorpay test payment → confirmation page → order in **Products → Payment Orders** and Zoho.
 
 ---
 

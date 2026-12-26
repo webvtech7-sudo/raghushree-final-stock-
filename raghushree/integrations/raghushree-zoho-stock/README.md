@@ -9,6 +9,15 @@ Replaces the fixed **5 / 10 / 15 / 20 / 25 kg dropdown** on polymer products wit
 
 No theme files are changed. Everything is a plugin that steps in front of the theme's quote handler and the payments plugin's checkout handler **only** for custom quantities; fixed packs, pipes and free samples behave exactly as before.
 
+## Two flows (0.2.0+)
+
+The plugin follows the theme's `RAGHUSHREE_CHECKOUT_FLOW` constant (read through the payments plugin 0.4.0+):
+
+| Site | Flow | Custom-kg behaviour |
+| --- | --- | --- |
+| VIPUL Pipes (`vipul-pipes` theme) | `pay` | As described above: quote → Razorpay checkout → local hold → paid → Zoho sales order. |
+| Raghushree raw materials (`raghushree` theme) | `quote` | Same live stock check and delivery estimate, but the delivery form calls `rgpay_request_quote`; the plugin's `rgzs_quote_request_intercept` re-validates stock and saves the quantity on the order (`_rgzs_custom.flow = quote`). **No hold, no Razorpay, no sales order** — the Zoho Books plugin creates the quotation immediately. |
+
 ## Requirements
 
 | Needs | Why |
@@ -65,6 +74,7 @@ GST on the Zoho Sales Order follows the item's tax configuration in Zoho (the pl
 ```bash
 php tests/zoho-stock-test.php        # parsing, pricing, stock-field extraction, ledger maths, shipping modes
 php tests/zoho-stock-flow-test.php   # quote → block at 110 kg → quote 100 kg → checkout → hold → paid → Zoho sales order
+php tests/zoho-stock-quote-test.php  # quote-only site: quotation saved with the custom quantity, no hold, no Razorpay, stale/over-stock requests refused
 ```
 
 ## Not covered / verify on staging

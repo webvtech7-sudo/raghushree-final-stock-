@@ -33,7 +33,7 @@ $banners = array(
 		'buttons'  => array(
 			array(
 				'label'   => __( 'Explore Pipe Range', 'raghushree' ),
-				'url'     => raghushree_get_products_url( array( 'polymer_cat' => 'pvc-tubing' ) ),
+				'url'     => function_exists( 'raghushree_pipes_link' ) ? raghushree_pipes_link( raghushree_get_products_url( array( 'polymer_cat' => 'pvc-tubing' ) ) ) : raghushree_get_products_url( array( 'polymer_cat' => 'pvc-tubing' ) ),
 				'variant' => 'primary',
 				'icon'    => 'arrow-right',
 			),

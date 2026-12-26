@@ -164,7 +164,7 @@ $vipul_faqs = array(
 		<div id="vipul-dealer" class="vipul-dealer-card reveal">
 			<div class="vipul-dealer-card__info">
 				<span class="eyebrow">Dealer & Farmer Helpdesk · डीलर और ग्राहक सहायता</span>
-				<h3><?php echo esc_html( $company['name'] ); ?></h3>
+				<h3><?php echo esc_html( $company['legal_name'] ); ?></h3>
 				<p class="vipul-dealer-card__hi">नज़दीकी डीलर की जानकारी, थोक ऑर्डर या असली उत्पाद की पुष्टि के लिए सीधे संपर्क करें।</p>
 				<p class="text-muted">
 					<?php esc_html_e( 'Reach our Kanpur head office and distribution team directly for nearby dealer details, bulk agricultural supplies, or authorized dealership enquiries.', 'raghushree' ); ?>
@@ -173,11 +173,11 @@ $vipul_faqs = array(
 				<dl class="vipul-dealer-details">
 					<div>
 						<dt><?php esc_html_e( 'Head Office & Dispatch Desk', 'raghushree' ); ?></dt>
-						<dd><?php echo esc_html( $company['address'] ); ?></dd>
+						<dd><?php echo esc_html( $company['full_address'] ); ?></dd>
 					</div>
 					<div>
 						<dt><?php esc_html_e( 'Farmer & Dealer Helpline / WhatsApp', 'raghushree' ); ?></dt>
-						<dd><a href="tel:<?php echo esc_attr( $company['phone_raw'] ); ?>"><?php echo esc_html( $company['phone'] ); ?></a></dd>
+						<dd><a href="<?php echo esc_url( $company['phone_href'] ); ?>"><?php echo esc_html( $company['phone'] ); ?></a></dd>
 					</div>
 					<div>
 						<dt><?php esc_html_e( 'Official Email', 'raghushree' ); ?></dt>

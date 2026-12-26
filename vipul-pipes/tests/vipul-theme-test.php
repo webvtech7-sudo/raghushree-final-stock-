@@ -1,0 +1,393 @@
+<?php
+/**
+ * VIPUL Pipes theme smoke tests.
+ *
+ * Verifies, without WordPress, that:
+ * - functions.php boots every include without redeclarations or notices and
+ *   selects the paid Razorpay flow (RAGHUSHREE_CHECKOUT_FLOW = 'pay');
+ * - the catalog is pipes-only and the brand defaults are VIPUL Pipes;
+ * - the Customizer gets the parent-site URL control, the VIPUL content section,
+ *   and no polymer Home/About image sections;
+ * - header, footer, the front page (VIPUL experience) and the About page render
+ *   cleanly, show the Raghushree Plast cross-link only when configured, and
+ *   contain no polymer raw-material copy.
+ *
+ * Run with: php tests/vipul-theme-test.php
+ */
+
+define( 'ABSPATH', __DIR__ );
+define( 'OBJECT', 'OBJECT' );
+
+set_error_handler(
+	function ( $severity, $message, $file, $line ) {
+		throw new ErrorException( $message, 0, $severity, $file, $line );
+	}
+);
+
+// ---------------------------------------------------------------------------
+// Minimal WordPress stubs (page context is switchable through $GLOBALS['ctx']).
+// ---------------------------------------------------------------------------
+
+$GLOBALS['ctx']        = array( 'front' => true, 'template' => '', 'page' => '' );
+$GLOBALS['theme_mods'] = array();
+$GLOBALS['options']    = array();
+$GLOBALS['actions']    = array();
+$GLOBALS['filters']    = array();
+
+function __( $t, $d = null ) { return $t; }
+function _e( $t, $d = null ) { echo $t; }
+function _n( $s, $p, $n, $d = null ) { return 1 === (int) $n ? $s : $p; }
+function _x( $t, $c, $d = null ) { return $t; }
+function esc_html__( $t, $d = null ) { return htmlspecialchars( (string) $t, ENT_QUOTES ); }
+function esc_attr__( $t, $d = null ) { return htmlspecialchars( (string) $t, ENT_QUOTES ); }
+function esc_html( $t ) { return htmlspecialchars( (string) $t, ENT_QUOTES ); }
+function esc_attr( $t ) { return htmlspecialchars( (string) $t, ENT_QUOTES ); }
+function esc_url( $t ) { return htmlspecialchars( (string) $t, ENT_QUOTES ); }
+function esc_url_raw( $t ) { return (string) $t; }
+function esc_textarea( $t ) { return htmlspecialchars( (string) $t, ENT_QUOTES ); }
+function esc_js( $t ) { return (string) $t; }
+function esc_html_e( $t, $d = null ) { echo esc_html( $t ); }
+function esc_attr_e( $t, $d = null ) { echo esc_attr( $t ); }
+function wp_kses_post( $t ) { return (string) $t; }
+function wp_kses( $t, $allowed = array() ) { return (string) $t; }
+function wp_strip_all_tags( $t ) { return strip_tags( (string) $t ); }
+function number_format_i18n( $n, $decimals = 0 ) { return number_format( (float) $n, $decimals ); }
+function absint( $v ) { return abs( (int) $v ); }
+function sanitize_text_field( $v ) { return trim( strip_tags( (string) $v ) ); }
+function sanitize_textarea_field( $v ) { return trim( strip_tags( (string) $v ) ); }
+function sanitize_title( $v ) { return strtolower( trim( preg_replace( '/[^a-z0-9]+/i', '-', (string) $v ), '-' ) ); }
+function sanitize_html_class( $v ) { return preg_replace( '/[^A-Za-z0-9_-]/', '', (string) $v ); }
+function sanitize_key( $v ) { return strtolower( preg_replace( '/[^a-z0-9_-]/i', '', (string) $v ) ); }
+function sanitize_email( $v ) { return (string) $v; }
+function is_email( $v ) { return (bool) filter_var( $v, FILTER_VALIDATE_EMAIL ); }
+function wp_unslash( $v ) { return $v; }
+function wp_parse_args( $a, $d = array() ) { return array_merge( $d, (array) $a ); }
+function wp_list_pluck( $list, $field ) { $o = array(); foreach ( $list as $k => $i ) { $o[ $k ] = is_object( $i ) ? $i->$field : $i[ $field ]; } return $o; }
+function wp_json_encode( $v ) { return json_encode( $v ); }
+function add_query_arg( $args, $url = '' ) { return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . http_build_query( (array) $args ); }
+function add_action( $hook, $cb, $p = 10, $a = 1 ) { $GLOBALS['actions'][ $hook ][] = $cb; }
+function add_filter( $hook, $cb, $p = 10, $a = 1 ) { $GLOBALS['filters'][ $hook ][] = $cb; }
+function remove_action( ...$a ) { return true; }
+function remove_filter( ...$a ) { return true; }
+function do_action( ...$a ) {}
+function apply_filters( $hook, $value, ...$a ) { return $value; }
+function has_action( ...$a ) { return false; }
+function add_shortcode( ...$a ) {}
+function register_post_type( ...$a ) {}
+function register_taxonomy( ...$a ) {}
+function add_theme_support( ...$a ) {}
+function add_image_size( ...$a ) {}
+function register_nav_menus( ...$a ) {}
+function load_theme_textdomain( ...$a ) {}
+function add_theme_page( ...$a ) {}
+function add_submenu_page( ...$a ) {}
+function add_menu_page( ...$a ) {}
+function add_meta_box( ...$a ) {}
+function register_setting( ...$a ) {}
+function add_settings_section( ...$a ) {}
+function add_settings_field( ...$a ) {}
+function wp_register_script( ...$a ) {}
+function wp_register_style( ...$a ) {}
+function wp_enqueue_script( ...$a ) {}
+function wp_enqueue_style( ...$a ) {}
+function wp_localize_script( ...$a ) {}
+function wp_add_inline_script( ...$a ) {}
+function wp_script_add_data( ...$a ) {}
+function wp_create_nonce( $a = '' ) { return 'nonce'; }
+function wp_nonce_field( ...$a ) { echo '<input type="hidden" name="_wpnonce" value="nonce" />'; }
+function wp_verify_nonce( ...$a ) { return false; }
+function check_admin_referer( ...$a ) { return true; }
+function current_user_can( ...$a ) { return false; }
+function is_user_logged_in() { return false; }
+function get_current_user_id() { return 0; }
+function wp_get_current_user() { return (object) array( 'ID' => 0, 'display_name' => '' ); }
+function wp_logout_url( $r = '' ) { return 'https://example.test/logout'; }
+function is_admin() { return false; }
+function is_customize_preview() { return false; }
+function get_template_directory() { return dirname( __DIR__ ); }
+function get_stylesheet_directory() { return dirname( __DIR__ ); }
+function get_template_directory_uri() { return 'https://example.test/wp-content/themes/vipul-pipes'; }
+function get_stylesheet_directory_uri() { return get_template_directory_uri(); }
+function get_theme_file_path( $f = '' ) { return dirname( __DIR__ ) . '/' . ltrim( $f, '/' ); }
+function home_url( $path = '/' ) { return 'https://vipul.example.test' . $path; }
+function site_url( $path = '/' ) { return home_url( $path ); }
+function admin_url( $path = '' ) { return 'https://vipul.example.test/wp-admin/' . $path; }
+function get_bloginfo( $k = '' ) { return 'VIPUL Pipes'; }
+function bloginfo( $k = '' ) { echo 'UTF-8'; }
+function language_attributes() { echo 'lang="en-IN"'; }
+function body_class( $c = '' ) { echo 'class="home"'; }
+function wp_head() {}
+function wp_footer() {}
+function wp_body_open() {}
+function has_custom_logo() { return false; }
+function the_custom_logo() {}
+function get_privacy_policy_url() { return ''; }
+function get_theme_mod( $k, $d = false ) { return array_key_exists( $k, $GLOBALS['theme_mods'] ) ? $GLOBALS['theme_mods'][ $k ] : $d; }
+function set_theme_mod( $k, $v ) { $GLOBALS['theme_mods'][ $k ] = $v; }
+function get_option( $k, $d = false ) { return array_key_exists( $k, $GLOBALS['options'] ) ? $GLOBALS['options'][ $k ] : $d; }
+function update_option( $k, $v, $a = null ) { $GLOBALS['options'][ $k ] = $v; return true; }
+function add_option( $k, $v, $x = '', $y = null ) { $GLOBALS['options'][ $k ] = $v; return true; }
+function delete_option( $k ) { unset( $GLOBALS['options'][ $k ] ); return true; }
+function get_transient( $k ) { return false; }
+function set_transient( ...$a ) { return true; }
+function delete_transient( $k ) { return true; }
+function wp_cache_get( ...$a ) { return false; }
+function wp_cache_set( ...$a ) { return true; }
+function get_post_meta( $id, $k = '', $single = false ) { return $single ? '' : array(); }
+function update_post_meta( ...$a ) { return true; }
+function delete_post_meta( ...$a ) { return true; }
+function get_post_thumbnail_id( $id = 0 ) { return 0; }
+function has_post_thumbnail( $id = 0 ) { return false; }
+function get_the_post_thumbnail_url( $id = 0, $s = '' ) { return ''; }
+function wp_get_attachment_image( $id, $size = '', $icon = false, $attr = array() ) { return '<img data-attachment="' . (int) $id . '" />'; }
+function wp_get_attachment_image_url( $id, $size = '' ) { return ''; }
+function wp_get_attachment_image_src( $id, $size = '' ) { return false; }
+function wp_oembed_get( $url ) { return ''; }
+function is_wp_error( $v ) { return false; }
+function get_page_by_path( $slug, $o = OBJECT, $t = 'page' ) { return null; }
+function get_pages( $a = array() ) { return array(); }
+function get_posts( $a = array() ) { return array(); }
+function get_post( $id = 0 ) { return null; }
+function get_permalink( $id = 0 ) { return 'https://vipul.example.test/?p=' . (int) $id; }
+function get_the_title( $id = 0 ) { return 'Title ' . (int) $id; }
+function get_the_ID() { return 0; }
+function get_queried_object_id() { return 0; }
+function get_queried_object() { return null; }
+function get_post_type_archive_link( $t ) { return 'https://vipul.example.test/products/'; }
+function get_post_type( $id = 0 ) { return 'page'; }
+function post_type_exists( $t ) { return true; }
+function taxonomy_exists( $t ) { return true; }
+function get_term_by( ...$a ) { return false; }
+function get_terms( $a = array() ) { return array(); }
+function get_the_terms( $id, $tax ) { return false; }
+function get_term_link( $t ) { return 'https://vipul.example.test/term/'; }
+function get_page_template_slug( $id = 0 ) { return ''; }
+function wp_is_post_revision( $id ) { return false; }
+function wp_insert_post( ...$a ) { return 0; }
+function wp_mail( ...$a ) { return true; }
+function wp_remote_get( ...$a ) { return array(); }
+function wp_remote_post( ...$a ) { return array(); }
+function wp_safe_redirect( ...$a ) {}
+function flush_rewrite_rules( ...$a ) {}
+function wp_redirect( ...$a ) {}
+function wp_die( $m = '' ) { throw new Exception( 'wp_die: ' . $m ); }
+function checked( $a, $b = true, $echo = true ) { $o = $a == $b ? ' checked="checked"' : ''; if ( $echo ) { echo $o; } return $o; }
+function selected( $a, $b = true, $echo = true ) { $o = $a == $b ? ' selected="selected"' : ''; if ( $echo ) { echo $o; } return $o; }
+function is_front_page() { return ! empty( $GLOBALS['ctx']['front'] ); }
+function is_home() { return false; }
+function is_page( $p = '' ) { return '' !== $GLOBALS['ctx']['page'] && ( '' === $p || $p === $GLOBALS['ctx']['page'] ); }
+function is_page_template( $t = '' ) { return '' !== $GLOBALS['ctx']['template'] && ( '' === $t || $t === $GLOBALS['ctx']['template'] ); }
+function is_singular( $t = '' ) { return false; }
+function is_single() { return false; }
+function is_post_type_archive( $t = '' ) { return false; }
+function is_tax( $t = '' ) { return false; }
+function is_archive() { return false; }
+function is_search() { return false; }
+function is_404() { return false; }
+function have_posts() { return false; }
+function get_header() { require dirname( __DIR__ ) . '/header.php'; }
+function get_footer() { require dirname( __DIR__ ) . '/footer.php'; }
+function get_template_part( $slug, $name = null, $args = array() ) {
+	$file = dirname( __DIR__ ) . '/' . $slug . ( $name ? '-' . $name : '' ) . '.php';
+	if ( ! file_exists( $file ) ) {
+		throw new Exception( 'Missing template part: ' . $slug );
+	}
+	$GLOBALS['rendered_parts'][] = $slug;
+	require $file;
+}
+
+class WP_Post {
+	public $ID = 0;
+	public $post_name = '';
+	public $post_title = '';
+	public $post_type = 'post';
+}
+class WP_Term {
+	public $term_id = 0;
+	public $slug = '';
+	public $name = '';
+	public $count = 0;
+}
+class WP_Query {
+	public $posts = array();
+	public $post_count = 0;
+	public $max_num_pages = 0;
+	public $found_posts = 0;
+	public function __construct( $args = array() ) {}
+	public function have_posts() { return false; }
+	public function the_post() {}
+}
+function wp_reset_postdata() {}
+class WP_Customize_Manager {
+	public $sections = array();
+	public $settings = array();
+	public $controls = array();
+	public function add_section( $id, $args = array() ) { $this->sections[ $id ] = $args; }
+	public function add_setting( $id, $args = array() ) { $this->settings[ $id ] = $args; }
+	public function add_control( $control, $args = array() ) {
+		if ( is_object( $control ) ) {
+			$this->controls[ $control->id ] = $control->section;
+		} else {
+			$this->controls[ $control ] = isset( $args['section'] ) ? $args['section'] : '';
+		}
+	}
+}
+class WP_Customize_Media_Control {
+	public $id;
+	public $section;
+	public function __construct( $m, $id, $args = array() ) { $this->id = $id; $this->section = isset( $args['section'] ) ? $args['section'] : ''; }
+}
+class WP_Customize_Image_Control extends WP_Customize_Media_Control {}
+class WP_Customize_Color_Control extends WP_Customize_Media_Control {}
+
+function check( $condition, $message ) {
+	if ( ! $condition ) {
+		throw new Exception( 'FAILED: ' . $message );
+	}
+}
+
+function visible_text( $html ) {
+	// Visible copy only: drop tags/attributes so the shared `polymer_cat` URL parameter
+	// and taxonomy names (kept for plugin compatibility) are not counted as page copy.
+	return html_entity_decode( strip_tags( (string) $html ), ENT_QUOTES );
+}
+
+function render( $file, $ctx ) {
+	$GLOBALS['ctx']            = array_merge( array( 'front' => false, 'template' => '', 'page' => '' ), $ctx );
+	$GLOBALS['rendered_parts'] = array();
+	ob_start();
+	try {
+		require dirname( __DIR__ ) . '/' . $file;
+	} catch ( Throwable $e ) {
+		ob_end_clean();
+		throw $e;
+	}
+	return ob_get_clean();
+}
+
+// ---------------------------------------------------------------------------
+// 1. Boot the theme exactly like WordPress would (functions.php requires inc/*).
+// ---------------------------------------------------------------------------
+
+require dirname( __DIR__ ) . '/functions.php';
+
+check( defined( 'RAGHUSHREE_CHECKOUT_FLOW' ) && 'pay' === RAGHUSHREE_CHECKOUT_FLOW, 'VIPUL theme runs the paid flow' );
+check( function_exists( 'raghushree_quote_only_flow' ) && ! raghushree_quote_only_flow(), 'quote-only helper is off' );
+check( function_exists( 'raghushree_checkout_flow' ) && 'pay' === raghushree_checkout_flow(), 'flow helper reports pay' );
+check( function_exists( 'raghushree_is_vipul_pipes_page' ) && function_exists( 'raghushree_get_parent_site_url' ), 'inc/vipul-pipes.php loaded' );
+check( ! function_exists( 'raghushree_vipul_legacy_redirect' ), 'the Raghushree-site redirect shim is not part of this theme' );
+foreach ( array( 'inc/vipul-redirect.php', 'page-templates/template-vipul-pipes.php', 'template-parts/sections/vipul-pipes/hero.php', 'assets/css/vipul-pipes.css', 'assets/js/vipul-pipes.js', 'assets/images/vipul/vipul-logo-mark.png' ) as $rel ) {
+	$must_exist = 'inc/vipul-redirect.php' !== $rel;
+	check( $must_exist === file_exists( dirname( __DIR__ ) . '/' . $rel ), "$rel presence" );
+}
+
+// 2. Catalog & branding.
+$catalog = raghushree_catalog_definitions();
+check( array( 'pvc-tubing', 'pvc-suction-pipes', 'lay-flat-pipes', 'industrial-hoses' ) === array_keys( $catalog ), 'catalog has exactly the four pipe categories' );
+foreach ( $catalog as $slug => $cat ) {
+	check( 'pipe' === $cat['type'] && ! empty( $cat['products'] ), "$slug is a pipe category with products" );
+}
+check( in_array( 'Vipul PVC Flexible & Garden Pipes', $catalog['pvc-tubing']['products'], true ), 'VIPUL garden pipe product is in PVC Tubing' );
+$company = raghushree_get_company_info();
+check( 'VIPUL Pipes' === $company['brand_name'], 'brand defaults to VIPUL Pipes' );
+check( 'Raghushree Plast Products Pvt. Ltd.' === $company['legal_name'], 'legal entity unchanged' );
+check( false !== strpos( $company['positioning'], 'Irrigation Pipes' ), 'positioning line is about pipes' );
+check( false !== strpos( raghushree_get_whatsapp_url(), rawurlencode( 'VIPUL Pipes' ) ), 'default WhatsApp message mentions VIPUL Pipes' );
+
+// 3. Parent-site URL helper.
+check( '' === raghushree_get_parent_site_url(), 'no parent URL by default' );
+set_theme_mod( 'raghushree_parent_site_url', 'javascript:alert(1)' );
+check( '' === raghushree_get_parent_site_url(), 'non-http parent URL is rejected' );
+set_theme_mod( 'raghushree_parent_site_url', 'https://raghushree.com/' );
+check( 'https://raghushree.com/' === raghushree_get_parent_site_url(), 'https parent URL accepted' );
+set_theme_mod( 'raghushree_parent_site_url', '' );
+
+// 4. Customizer wiring.
+$wp_customize = new WP_Customize_Manager();
+foreach ( $GLOBALS['actions']['customize_register'] as $cb ) {
+	call_user_func( $cb, $wp_customize );
+}
+check( isset( $wp_customize->settings['raghushree_parent_site_url'] ), 'parent site URL setting registered' );
+check( 'raghushree_company_section' === $wp_customize->controls['raghushree_parent_site_url'], 'parent URL control sits in Company & Contact' );
+check( isset( $wp_customize->sections['raghushree_vipul_brand_content'] ), 'VIPUL testimonials/videos section registered' );
+check( ! isset( $wp_customize->sections['raghushree_media_home'] ) && ! isset( $wp_customize->sections['raghushree_media_about'] ), 'no polymer Home/About image sections' );
+check( isset( $wp_customize->sections['raghushree_media_vipul'] ), 'VIPUL image section registered' );
+$registry = raghushree_get_placeholder_registry();
+$groups   = raghushree_get_placeholder_groups();
+$visible  = 0;
+foreach ( $registry as $slot_key => $slot ) {
+	if ( ! empty( $slot['hidden'] ) ) {
+		check( ! isset( $wp_customize->controls[ 'raghushree_media_' . $slot_key ] ), "hidden slot $slot_key has no control" );
+		continue;
+	}
+	$visible++;
+	check( isset( $groups[ $slot['group'] ] ), "visible slot $slot_key belongs to a declared group" );
+	check( isset( $wp_customize->controls[ 'raghushree_media_' . $slot_key ] ), "visible slot $slot_key has a control" );
+	check( 'raghushree_media_' . $slot['group'] === $wp_customize->controls[ 'raghushree_media_' . $slot_key ], "slot $slot_key control is in its own section" );
+}
+check( $visible >= 14 && isset( $registry['vipul_hero'], $registry['vipul_logo_mark'] ), 'VIPUL slots visible' );
+check( 'raghushree_media_vipul' === raghushree_placeholder_section_id( 'home_hero_pipes' ), 'legacy home slots fall back to the VIPUL section' );
+check( ! isset( $wp_customize->settings['raghushree_vipul_site_url'] ), 'the Raghushree-site "VIPUL website URL" setting is not registered here' );
+
+// 5. Front page = VIPUL experience.
+$GLOBALS['ctx'] = array( 'front' => true, 'template' => '', 'page' => '' );
+check( raghushree_is_vipul_pipes_page(), 'front page counts as the VIPUL experience' );
+check( home_url( '/' ) . '#vipul-products' === raghushree_get_vipul_pipes_url( 'vipul-products' ), 'VIPUL URL is the home URL' );
+$html = render( 'front-page.php', array( 'front' => true ) );
+$expected_parts = array(
+	'template-parts/sections/vipul-pipes/hero',
+	'template-parts/sections/vipul-pipes/brand-recognition',
+	'template-parts/sections/vipul-pipes/products-range',
+	'template-parts/sections/vipul-pipes/identification-guide',
+	'template-parts/sections/vipul-pipes/applications',
+	'template-parts/sections/vipul-pipes/pipe-selector',
+	'template-parts/sections/vipul-pipes/trust-confidence',
+	'template-parts/sections/vipul-pipes/purchase-enquiry',
+);
+foreach ( $expected_parts as $part ) {
+	check( in_array( $part, $GLOBALS['rendered_parts'], true ), "front page renders $part" );
+}
+check( false !== strpos( $html, 'class="vipul-page"' ), 'front page main uses the VIPUL layout class' );
+check( false !== strpos( $html, 'id="vipul-products"' ) && false !== strpos( $html, 'id="choose-pipe"' ), 'front page has the product and selector anchors' );
+check( false !== strpos( $html, 'logo-default-334x88.png' ) && false !== strpos( $html, 'logo-wht.png' ), 'header and footer logos rendered' );
+check( false !== strpos( $html, 'width="171"' ) && false !== strpos( $html, 'width="178"' ), 'logo intrinsic sizes match the VIPUL lockup ratio' );
+check( false === strpos( $html, 'Raghushree Plast</span>' ) && false === strpos( $html, 'data-vipul-tooltip' ), 'no parent link / tooltip when URL is unset' );
+$text = visible_text( $html );
+check( false === stripos( $text, 'raw material' ) && false === stripos( $text, 'polymer' ) && false === stripos( $text, 'granule' ), 'front page has no polymer copy' );
+check( false === strpos( $html, 'vipul-pipes/' ) || false === strpos( $html, 'href="https://vipul.example.test/vipul-pipes' ), 'no links to a separate /vipul-pipes/ page' );
+check( false !== strpos( $html, 'Pipe Range' ) && false !== strpos( $html, 'PVC Suction Pipes' ), 'footer lists the pipe categories' );
+
+// With a parent URL: header button, mobile menu and footer link appear.
+set_theme_mod( 'raghushree_parent_site_url', 'https://raghushree.com/' );
+$html = render( 'front-page.php', array( 'front' => true ) );
+check( substr_count( $html, 'https://raghushree.com/' ) >= 3, 'parent link appears in header, mobile menu and footer' );
+check( false !== strpos( $html, 'Raghushree Plast (Parent Company)' ), 'mobile menu labels the parent link' );
+set_theme_mod( 'raghushree_parent_site_url', '' );
+
+// 6. About page renders the VIPUL about sections.
+$html = render( 'page-templates/template-about.php', array( 'template' => 'page-templates/template-about.php' ) );
+foreach ( array( 'template-parts/sections/about/vipul-about', 'template-parts/sections/vipul-pipes/brand-recognition', 'template-parts/sections/vipul-pipes/trust-confidence' ) as $part ) {
+	check( in_array( $part, $GLOBALS['rendered_parts'], true ), "about page renders $part" );
+}
+check( raghushree_is_vipul_pipes_page(), 'about page loads the VIPUL assets' );
+check( false !== strpos( $html, 'Raghushree Plast Products Pvt. Ltd.' ) && false !== strpos( $html, 'id="about-range"' ), 'about page shows the legal entity and the range' );
+$text = visible_text( $html );
+foreach ( array( 'Explore Polymer Portfolio', 'Industrial Plastic Raw Materials', 'Polymer Buyers', 'HDPE', 'LLDPE', 'granules or powder', 'contract moulders' ) as $needle ) {
+	check( false === stripos( $text, $needle ), "about page has no polymer sales copy ($needle)" );
+}
+
+// 7. Products listing copy + contact form options are pipe-oriented.
+$listing = file_get_contents( dirname( __DIR__ ) . '/template-parts/sections/product/listing-content.php' );
+check( false !== strpos( $listing, 'VIPUL Pipes product range' ) && false === strpos( $listing, "'polymer' => 'Polymer materials'" ), 'listing copy is VIPUL' );
+$contact = file_get_contents( dirname( __DIR__ ) . '/template-parts/sections/contact/hero-info-form.php' );
+foreach ( array( 'Find a VIPUL Pipes Dealer', 'Dealer / Distribution Enquiry', 'Request Product Information', 'Multiple Pipes / Custom Requirement' ) as $needle ) {
+	check( false !== strpos( $contact, $needle ), "contact form offers '$needle' so VIPUL section links pre-select correctly" );
+}
+check( false === stripos( $contact, 'polymer ' ) && false === stripos( $contact, 'Polymer' ), 'contact form has no polymer copy' );
+
+// 8. Seeder: pages only, front page assignment, no polymer records.
+raghushree_seed_initial_content( true );
+check( 1 === (int) get_option( 'vipul_pipes_seeded_v1' ), 'seeder marks its own option' );
+check( ! function_exists( 'raghushree_get_core_polymer_seed_definitions' ), 'no polymer seed definitions' );
+
+echo "VIPUL Pipes theme smoke tests passed.\n";

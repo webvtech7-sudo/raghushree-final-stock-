@@ -141,20 +141,6 @@ function raghushree_output_json_ld_schema() {
 			'isPartOf'    => array( '@id' => $web_id ),
 			'mainEntity'  => array( '@id' => $org_id ),
 		);
-	} elseif ( function_exists( 'raghushree_is_vipul_pipes_page' ) && raghushree_is_vipul_pipes_page() ) {
-		$graph[] = array(
-			'@type'       => 'CollectionPage',
-			'@id'         => $page_id,
-			'url'         => $page_url,
-			'name'        => $seo['title'],
-			'description' => $seo['description'],
-			'isPartOf'    => array( '@id' => $web_id ),
-			'about'       => array(
-				'@type'       => 'Brand',
-				'name'        => 'VIPUL Pipes (विपुल पाइप्स)',
-				'description' => 'Agricultural and irrigation pipes brand by Raghushree Plast Products Pvt. Ltd.',
-			),
-		);
 	} elseif ( is_post_type_archive( 'products' ) || is_page_template( 'page-templates/template-products.php' ) ) {
 		$items       = raghushree_get_catalog_items( 20 );
 		$list_els    = array();

@@ -153,7 +153,7 @@ function raghushree_seed_initial_content( $force = false ) {
 		raghushree_register_content_types();
 	}
 
-	// 1. Seed Primary Pages (Home, About, Contact, VIPUL Pipes) if missing
+	// 1. Seed Primary Pages (Home, About, Contact) if missing
 	$core_pages = array(
 		'home'        => array(
 			'title'    => 'Home',
@@ -166,10 +166,6 @@ function raghushree_seed_initial_content( $force = false ) {
 		'contact'     => array(
 			'title'    => 'Contact',
 			'template' => 'page-templates/template-contact.php',
-		),
-		'vipul-pipes' => array(
-			'title'    => 'VIPUL Pipes (विपुल पाइप्स)',
-			'template' => 'page-templates/template-vipul-pipes.php',
 		),
 	);
 

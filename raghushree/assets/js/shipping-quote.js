@@ -44,7 +44,7 @@
         if (requestRevision !== revision) return;
         if (!data.success) { const message = data.data?.message || 'Shipping rates are temporarily unavailable.'; const ref = data.data?.reference; throw new Error(message + (typeof ref === 'string' && /^SR-[A-Z-]+$/.test(ref) ? ' Reference: ' + ref + '.' : '')); }
         const quote = data.data;
-        result.textContent = `Estimated total ${money(quote.total_paise)} including GST and shipping${quote.courier_name ? ' (' + quote.courier_name + ')' : ''}.${quote.checkout_token ? ' Continue below.' : ' Checkout is not currently available.'}`;
+        result.textContent = `Estimated total ${money(quote.total_paise)} including GST and shipping${quote.courier_name ? ' (' + quote.courier_name + ')' : ''}.${quote.checkout_token ? ' Continue below.' : ' Online ordering is not available right now — please use Enquire now.'}`;
         form.dispatchEvent(new CustomEvent('raghushree:quote', { detail: quote }));
       } catch (error) {
         if (requestRevision === revision) result.textContent = error.message || 'Shipping rates are temporarily unavailable.';

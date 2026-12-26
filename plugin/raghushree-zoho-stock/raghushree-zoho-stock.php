@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Raghushree Zoho Stock & Custom Quantity
  * Description: Replaces the fixed kg dropdown with a custom kg input that is checked live against Zoho Books / Zoho Inventory stock. Quantities up to the available stock pay online through the existing Razorpay checkout; paid orders are committed in Zoho as confirmed Sales Orders. No theme changes.
- * Version: 0.1.0
+ * Version: 0.2.0
  * Requires PHP: 8.0
  */
 // Needs the Raghushree Payments and Raghushree Zoho Books plugins active. Checked at runtime (admin notice + fail-closed)
@@ -414,7 +414,7 @@ function rgzs_quote_intercept() {
 	$quote = array( 'rate_paise' => (int) $ship['rate_paise'], 'courier_name' => $ship['courier_name'], 'courier_id' => $ship['courier_id'], 'product_paise' => $product_paise, 'product_gst_paise' => $product_gst, 'product_gst_bps' => $gst_bps, 'shipping_gst_paise' => $shipping_gst, 'shipping_gst_bps' => 1800, 'total_paise' => $product_paise + $product_gst + (int) $ship['rate_paise'] + $shipping_gst, 'hsn' => (string) ( $commerce['hsn'] ?? '' ), 'product_name' => get_the_title( $post ), 'option_name' => rgzs_format_kg( $grams ) . ' kg', 'custom_kg' => rgzs_format_kg( $grams ), 'available_g' => (int) $stock['available_g'], 'rate_paise_per_kg' => $rate, 'tiers' => $stock['pricing']['tiers'] );
 	$option = 'custom_' . $grams . 'g';
 	$quote = apply_filters( 'raghushree_quote_result', $quote, $pid, $option, $pin ); // The payments snapshot filter ignores custom options; others may observe.
-	if ( empty( $quote['checkout_token'] ) && function_exists( 'rgpay_checkout_ready' ) && rgpay_checkout_ready() ) {
+	if ( empty( $quote['checkout_token'] ) && rgzs_flow_ready() ) {
 		$ps = rgzs_payment_settings();
 		try { $token = bin2hex( random_bytes( 32 ) ); } catch ( Exception $e ) { $token = ''; }
 		$snapshot = array( 'product_id' => $pid, 'option' => $option, 'pin' => $pin, 'quote' => $quote, 'pack' => rgzs_virtual_pack( $pid, $grams, $quote, $ship, $commerce ), 'mode' => $ps['mode'] ?? 'test', 'pickup_pincode' => $ps['pickup_pincode'] ?? '208001', 'quoted_utc' => gmdate( 'Y-m-d H:i:s' ), 'rgzs' => array( 'grams' => $grams, 'item_id' => $stock['item_id'], 'kg_per_unit' => $stock['kg_per_unit'], 'rate_paise_per_kg' => $rate, 'price_source' => $stock['pricing']['source'], 'zoho_g' => (int) $stock['zoho_g'], 'reserved_g' => (int) $stock['reserved_g'], 'ship_source' => $ship['source'] ) );
@@ -425,17 +425,31 @@ function rgzs_quote_intercept() {
 add_action( 'wp_ajax_raghushree_shipping_quote', 'rgzs_quote_intercept', 5 );
 add_action( 'wp_ajax_nopriv_raghushree_shipping_quote', 'rgzs_quote_intercept', 5 );
 
-/** Same contract as rgpay_start_checkout(), plus a fresh stock check and a payment hold. Produces a normal rgpay_order record. */
-function rgzs_checkout_intercept() {
+/** Active flow readiness: Razorpay checkout on the VIPUL Pipes site, quotation request on the quote-only Raghushree site. */
+function rgzs_flow_ready() {
+	if ( function_exists( 'rgpay_flow_ready' ) ) { return (bool) rgpay_flow_ready(); }
+	return function_exists( 'rgpay_checkout_ready' ) && rgpay_checkout_ready(); // Older payments plugin: payment flow only.
+}
+function rgzs_quote_only() { return function_exists( 'rgpay_quote_only' ) && rgpay_quote_only(); }
+
+/**
+ * Shared validation for a submitted custom-kg token (payment or quote request).
+ * Returns null when the token is not a custom-kg snapshot (the payments plugin
+ * handles fixed packs); fails the request on any inconsistency; otherwise returns
+ * the validated parts, including a fresh live stock check.
+ */
+function rgzs_validate_submission( $flow ) {
 	$token = rgzs_post( 'quote_token' );
-	if ( ! preg_match( '/^[a-f0-9]{64}$/D', $token ) ) { return; }
+	if ( ! preg_match( '/^[a-f0-9]{64}$/D', $token ) ) { return null; }
 	$hash = hash( 'sha256', $token ); $snapshot = get_transient( 'rgpay_q_' . $hash );
-	if ( ! is_array( $snapshot ) || empty( $snapshot['rgzs']['grams'] ) ) { return; } // Fixed-pack snapshot: the payments plugin handles it.
+	if ( ! is_array( $snapshot ) || empty( $snapshot['rgzs']['grams'] ) ) { return null; } // Fixed-pack snapshot: the payments plugin handles it.
 	check_ajax_referer( 'raghushree_shipping_quote', 'nonce' );
-	if ( ! function_exists( 'rgpay_checkout_ready' ) || ! rgpay_checkout_ready() || ! rgzs_ready() ) { rgzs_fail( 'Checkout is currently unavailable.' ); }
+	if ( 'quote' === $flow ) {
+		if ( ! rgzs_quote_only() || ! function_exists( 'rgpay_quote_flow_ready' ) || ! rgpay_quote_flow_ready() || ! rgzs_ready() ) { rgzs_fail( 'Quotation requests are currently unavailable.' ); }
+	} elseif ( ! function_exists( 'rgpay_checkout_ready' ) || ! rgpay_checkout_ready() || ! rgzs_ready() ) { rgzs_fail( 'Checkout is currently unavailable.' ); }
 	if ( ! isset( $snapshot['quote'], $snapshot['pack'], $snapshot['product_id'], $snapshot['option'], $snapshot['pin'], $snapshot['mode'] ) ) { rgzs_fail( 'Your shipping quote expired. Please check shipping again.' ); }
 	$s = rgzs_payment_settings(); $pid = (int) $snapshot['product_id']; $rz = $snapshot['rgzs']; $grams = (int) $rz['grams'];
-	if ( ( $s['mode'] ?? 'test' ) !== $snapshot['mode'] || ( $s['pickup_pincode'] ?? '208001' ) !== ( $snapshot['pickup_pincode'] ?? '' ) ) { rgzs_fail( 'Checkout settings changed. Please check shipping again.' ); }
+	if ( ( 'quote' !== $flow && ( $s['mode'] ?? 'test' ) !== $snapshot['mode'] ) || ( $s['pickup_pincode'] ?? '208001' ) !== ( $snapshot['pickup_pincode'] ?? '' ) ) { rgzs_fail( 'Checkout settings changed. Please check shipping again.' ); }
 	$post = get_post( $pid ); $meta = rgzs_product_meta( $pid );
 	if ( ! $post || 'publish' !== $post->post_status || ! rgzs_product_enabled( $pid ) || (string) $meta['item_id'] !== (string) $rz['item_id'] ) { rgzs_fail( 'Product details changed. Please check shipping again.' ); }
 	$customer = array( 'first_name' => rgpay_post_text( 'first_name', 50 ), 'last_name' => rgpay_post_text( 'last_name', 50 ), 'email' => sanitize_email( rgzs_post( 'email' ) ), 'phone' => rgzs_post( 'phone' ), 'address' => rgpay_post_text( 'address', 100 ), 'address_2' => rgpay_post_text( 'address_2', 100 ), 'city' => rgpay_post_text( 'city', 30 ), 'state' => rgpay_post_text( 'state', 50 ), 'pincode' => $snapshot['pin'] );
@@ -444,8 +458,8 @@ function rgzs_checkout_intercept() {
 	if ( ! isset( $quote['product_paise'], $quote['product_gst_paise'], $quote['rate_paise'], $quote['shipping_gst_paise'], $quote['total_paise'] ) || (int) $quote['product_paise'] !== (int) $snapshot['pack']['price_paise'] || (int) $quote['product_paise'] !== rgzs_product_paise( (int) $rz['rate_paise_per_kg'], $grams ) ) { rgzs_fail( 'Quote details are incomplete. Please check shipping again.' ); }
 	$total = (int) $quote['product_paise'] + (int) $quote['product_gst_paise'] + (int) $quote['rate_paise'] + (int) $quote['shipping_gst_paise'];
 	if ( $total !== (int) $quote['total_paise'] ) { rgzs_fail( 'Quote details are inconsistent. Please check shipping again.' ); }
-	if ( $total < 100 || $total > 2000000000 ) { rgzs_fail( 'This total cannot be paid online. Please contact us.' ); }
-	// Fresh stock check right before money changes hands.
+	if ( $total < 100 || $total > 2000000000 ) { rgzs_fail( 'quote' === $flow ? 'This total cannot be quoted online. Please contact us.' : 'This total cannot be paid online. Please contact us.' ); }
+	// Fresh stock check right before money changes hands (or the quotation is written).
 	$email_hash = hash( 'sha256', strtolower( $customer['email'] ) );
 	rgzs_release_pending_for( $email_hash );
 	$stock = rgzs_product_stock( $pid, true );
@@ -455,6 +469,14 @@ function rgzs_checkout_intercept() {
 	if ( ! add_option( $claim, time(), '', false ) ) { rgzs_fail( 'This quote has already been used. Please check shipping again.' ); }
 	delete_transient( 'rgpay_q_' . $hash );
 	wp_schedule_single_event( time() + HOUR_IN_SECONDS, 'rgpay_cleanup_quote_claim', array( $claim ) );
+	return compact( 'snapshot', 'pid', 'rz', 'grams', 'customer', 'quote', 'total', 'email_hash', 'stock' );
+}
+
+/** Same contract as rgpay_start_checkout(), plus a fresh stock check and a payment hold. Produces a normal rgpay_order record. */
+function rgzs_checkout_intercept() {
+	$v = rgzs_validate_submission( 'pay' );
+	if ( null === $v ) { return; }
+	$snapshot = $v['snapshot']; $pid = $v['pid']; $rz = $v['rz']; $grams = $v['grams']; $customer = $v['customer']; $quote = $v['quote']; $total = $v['total']; $email_hash = $v['email_hash']; $s = rgzs_payment_settings();
 	$order_id = wp_insert_post( array( 'post_type' => 'rgpay_order', 'post_status' => 'publish', 'post_title' => 'Pending order' ), true );
 	if ( is_wp_error( $order_id ) || ! $order_id ) { rgzs_fail( 'Could not create the order. Please check shipping again.', 500 ); }
 	try { $receipt_token = bin2hex( random_bytes( 32 ) ); } catch ( Exception $e ) { rgzs_fail( 'Could not start checkout. Please try again.', 500 ); }
@@ -479,6 +501,24 @@ function rgzs_checkout_intercept() {
 }
 add_action( 'wp_ajax_rgpay_start_checkout', 'rgzs_checkout_intercept', 5 );
 add_action( 'wp_ajax_nopriv_rgpay_start_checkout', 'rgzs_checkout_intercept', 5 );
+
+/**
+ * Quote-only site (Raghushree): a custom-kg quotation request. Same validation and
+ * fresh stock check as checkout, but no Razorpay order and no stock hold — stock is
+ * only read ("stock sync"); the Zoho Books plugin then writes the Quote.
+ */
+function rgzs_quote_request_intercept() {
+	$v = rgzs_validate_submission( 'quote' );
+	if ( null === $v ) { return; }
+	if ( ! function_exists( 'rgpay_insert_quote_request' ) || ! function_exists( 'rgpay_quote_request_response' ) ) { rgzs_fail( 'Quotation requests are currently unavailable. Please update the Raghushree Payments & Orders plugin.' ); }
+	$rz = $v['rz'];
+	$custom = array( 'grams' => $v['grams'], 'item_id' => (string) $rz['item_id'], 'kg_per_unit' => (float) $rz['kg_per_unit'], 'rate_paise_per_kg' => (int) $rz['rate_paise_per_kg'], 'ship_source' => (string) ( $rz['ship_source'] ?? '' ), 'flow' => 'quote' );
+	$order_id = rgpay_insert_quote_request( $v['snapshot'], $v['customer'], $v['total'], array( '_rgzs_custom' => $custom ) );
+	rgzs_log( 'quote request #' . $order_id . ': ' . rgzs_format_kg( $v['grams'] ) . ' kg checked against live stock (' . rgzs_format_kg( (int) $v['stock']['available_g'] ) . ' kg available); no hold, no payment.' );
+	wp_send_json_success( rgpay_quote_request_response( $order_id ) );
+}
+add_action( 'wp_ajax_rgpay_request_quote', 'rgzs_quote_request_intercept', 5 );
+add_action( 'wp_ajax_nopriv_rgpay_request_quote', 'rgzs_quote_request_intercept', 5 );
 
 /** Light stock poll for the product page (cached figure, never a fresh Zoho call per visitor). */
 function rgzs_stock_ajax() {

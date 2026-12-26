@@ -1,12 +1,12 @@
 <?php
 /**
- * VIPUL Pipes (विपुल पाइप्स) Brand Experience — Data Helpers, Page Seeding & Customizer.
+ * VIPUL Pipes (विपुल पाइप्स) Brand Experience — Data Helpers & Customizer (VIPUL Pipes theme).
  *
  * Strictly factual: pulls verified products from the `products` CPT and verified
  * catalog definitions without fabricating specifications, certifications, prices,
  * or testimonials.
  *
- * @package Raghushree
+ * @package VIPUL_Pipes
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -14,7 +14,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Determine whether the current request is the dedicated VIPUL Pipes page.
+ * Pages that render the VIPUL Pipes sections (and need vipul-pipes.css/js):
+ * the front page (the brand experience IS the home page on this theme), the
+ * About page, and any page still using the legacy VIPUL Pipes page template.
  *
  * @return bool
  */
@@ -22,94 +24,38 @@ function raghushree_is_vipul_pipes_page() {
 	if ( ! function_exists( 'is_page_template' ) ) {
 		return false;
 	}
-	return is_page_template( 'page-templates/template-vipul-pipes.php' ) || is_page( 'vipul-pipes' );
+	return is_front_page()
+		|| is_page_template( 'page-templates/template-vipul-pipes.php' ) || is_page( 'vipul-pipes' )
+		|| is_page_template( 'page-templates/template-about.php' ) || is_page( 'about' );
 }
 
 /**
- * Dynamically resolve the VIPUL Pipes page URL without hardcoding permalinks.
+ * URL of the VIPUL Pipes experience — the site home on this theme.
  *
  * @param string $fragment Optional URL anchor fragment (without #).
  * @return string
  */
 function raghushree_get_vipul_pipes_url( $fragment = '' ) {
-	$url = '';
-
-	if ( function_exists( 'get_pages' ) ) {
-		$template_pages = get_pages(
-			array(
-				'meta_key'   => '_wp_page_template',
-				'meta_value' => 'page-templates/template-vipul-pipes.php',
-				'number'     => 1,
-				'post_status'=> 'publish',
-			)
-		);
-		if ( ! empty( $template_pages ) && $template_pages[0] instanceof WP_Post ) {
-			$url = (string) get_permalink( $template_pages[0]->ID );
-		}
-	}
-
-	if ( '' === $url ) {
-		$url = raghushree_get_page_url( 'vipul-pipes' );
-	}
-
+	$url = home_url( '/' );
 	if ( '' !== $fragment ) {
 		$url .= '#' . ltrim( sanitize_html_class( $fragment ), '#' );
 	}
-
 	return $url;
 }
 
 /**
- * Idempotently create the `vipul-pipes` WordPress page with the VIPUL Pipes template.
- * Never overwrites an existing user-edited page.
+ * URL of the Raghushree Plast (raw materials) parent website, if configured in the Customizer.
  *
- * @return int Page ID or 0.
+ * @return string Empty string when not configured.
  */
-function raghushree_ensure_vipul_pipes_page() {
-	if ( ! function_exists( 'get_page_by_path' ) || ! function_exists( 'wp_insert_post' ) ) {
-		return 0;
+function raghushree_get_parent_site_url() {
+	$url = trim( (string) get_theme_mod( 'raghushree_parent_site_url', '' ) );
+	if ( '' === $url ) {
+		return '';
 	}
-
-	$existing = get_page_by_path( 'vipul-pipes' );
-	if ( $existing instanceof WP_Post ) {
-		$page_id = (int) $existing->ID;
-	} else {
-		$page_id = (int) wp_insert_post(
-			array(
-				'post_type'    => 'page',
-				'post_status'  => 'publish',
-				'post_title'   => 'VIPUL Pipes (विपुल पाइप्स)',
-				'post_name'    => 'vipul-pipes',
-				'post_content' => '',
-			)
-		);
-	}
-
-	if ( $page_id > 0 && ! is_wp_error( $page_id ) ) {
-		$current_template = (string) get_post_meta( $page_id, '_wp_page_template', true );
-		if ( '' === $current_template || 'default' === $current_template ) {
-			update_post_meta( $page_id, '_wp_page_template', 'page-templates/template-vipul-pipes.php' );
-		}
-		return $page_id;
-	}
-
-	return 0;
+	$url = esc_url_raw( $url );
+	return ( 0 === strpos( $url, 'http://' ) || 0 === strpos( $url, 'https://' ) ) ? $url : '';
 }
-
-/**
- * Ensure the VIPUL Pipes page exists on updated installations too.
- *
- * @return void
- */
-function raghushree_maybe_seed_vipul_page() {
-	if ( ! get_option( 'raghushree_vipul_page_seeded_v1' ) ) {
-		$page_id = raghushree_ensure_vipul_pipes_page();
-		if ( $page_id > 0 ) {
-			update_option( 'raghushree_vipul_page_seeded_v1', 1 );
-		}
-	}
-}
-add_action( 'init', 'raghushree_maybe_seed_vipul_page', 35 );
 
 /**
  * Map a pipe category slug to its standardized 1:1 product image slot.
@@ -379,6 +325,26 @@ function raghushree_get_vipul_trust_content() {
  * @return void
  */
 function raghushree_vipul_customize_register( $wp_customize ) {
+	// Cross-link back to the Raghushree Plast raw-materials website (header button, menu, footer).
+	$wp_customize->add_setting(
+		'raghushree_parent_site_url',
+		array(
+			'default'           => '',
+			'sanitize_callback' => 'esc_url_raw',
+			'transport'         => 'refresh',
+		)
+	);
+	$wp_customize->add_control(
+		'raghushree_parent_site_url',
+		array(
+			'label'       => __( 'Raghushree Plast website URL', 'raghushree' ),
+			'description' => __( 'Full URL of the Raghushree Plast raw-materials website (e.g. https://raghushree.com). Shown as a "Raghushree Plast" link in the header, mobile menu and footer. Leave blank to hide the link.', 'raghushree' ),
+			'section'     => 'raghushree_company_section',
+			'type'        => 'url',
+			'priority'    => 95,
+		)
+	);
+
 	$wp_customize->add_section(
 		'raghushree_vipul_brand_content',
 		array(

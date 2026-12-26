@@ -147,7 +147,7 @@
         throw new Error(message + (typeof ref === 'string' && /^SR-[A-Z-]+$/.test(ref) ? ' Reference: ' + ref + '.' : ''));
       }
       const quote = data.data;
-      if (result) result.textContent = 'Estimated total ' + money(quote.total_paise) + ' including GST and shipping' + (quote.courier_name ? ' (' + quote.courier_name + ')' : '') + '.' + (quote.checkout_token ? ' Continue below.' : ' Checkout is not currently available.');
+      if (result) result.textContent = 'Estimated total ' + money(quote.total_paise) + ' including GST and shipping' + (quote.courier_name ? ' (' + quote.courier_name + ')' : '') + '.' + (quote.checkout_token ? ' Continue below.' : ' Online ordering is not available right now — please use Enquire now.');
       form.dispatchEvent(new CustomEvent('raghushree:quote', { detail: quote }));
     } catch (error) {
       if (rev === state.revision && result) result.textContent = error.message || 'Shipping rates are temporarily unavailable.';

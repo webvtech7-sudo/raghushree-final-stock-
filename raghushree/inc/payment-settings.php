@@ -80,6 +80,7 @@ function raghushree_payment_settings_render() {
 	$settings = is_array( $settings ) ? $settings : array();
 	?>
 	<div class="wrap"><h1><?php esc_html_e( 'Payment & Shipping Setup', 'raghushree' ); ?></h1>
+	<?php if ( function_exists( 'raghushree_quote_only_flow' ) && raghushree_quote_only_flow() ) : ?><div class="notice notice-info"><p><strong><?php esc_html_e( 'Quote-only mode is active on this site.', 'raghushree' ); ?></strong> <?php esc_html_e( 'Product pages check live Zoho stock and the delivery form creates a Zoho quotation — no online payment is taken, so the Razorpay fields below are not used. Shiprocket credentials and the pickup PIN are still used for delivery estimates. Online payment runs on the VIPUL Pipes site only.', 'raghushree' ); ?></p></div><?php endif; ?>
 	<?php if ( isset( $_GET['saved'] ) ) : ?><div class="notice notice-success"><p><?php esc_html_e( 'Settings saved.', 'raghushree' ); ?></p></div><?php endif; ?>
 	<?php
 	// Only display fixed messages; API responses and credentials are never displayed.
