@@ -39,7 +39,7 @@ No theme files are changed. Everything is a plugin that steps in front of the th
 | Available kg | Zoho item (`available_for_sale_stock`, most conservative of accounting/physical by default; configurable field and warehouse) × kg-per-unit − local holds |
 | Price | Product's *Price per kg* if set; otherwise (by the *Price per kg* setting) **Product Master pack prices first** (5 kg at ₹1000 → ₹200/kg; several enabled packs become volume tiers, e.g. 25 kg at ₹4500 → ₹180/kg from 25 kg) and then the Zoho item's selling rate ÷ kg-per-unit. × kg, rounded to the paise. The page shows the ₹/kg, the kg and the total live as the quantity changes |
 | Product GST | Product Master GST % (basis points) exactly as for fixed packs |
-| Shipping | *Shiprocket live rate, then flat ₹/kg* (default), *flat ₹/kg only*, or *none*. Package = largest configured pack scaled to the quantity (bags stacked). 18% GST on shipping as before |
+| Shipping | *Shiprocket live rate, then flat ₹/kg* (default), *flat ₹/kg only*, or *none*. Shiprocket is asked for one consignment first (largest configured pack scaled to the quantity); when no courier takes that weight — B2C couriers stop around 25–30 kg per package — the order is quoted as **one parcel per bag** (30 kg = a 25 kg bag + a 5 kg bag, 110 kg = 4 × 25 kg + 10 kg) and the per-parcel rates are added. Only then the flat ₹/kg. 18% GST on shipping as before |
 | Order total | product + product GST + shipping + shipping GST — all computed server-side and re-verified at checkout start |
 
 Stock is read from Zoho **fresh** at quote time and again at checkout start; product-page displays use a short cache (30 s default) and refresh in the browser.
@@ -69,6 +69,6 @@ php tests/zoho-stock-flow-test.php   # quote → block at 110 kg → quote 100 k
 
 ## Not covered / verify on staging
 
-- Shiprocket courier availability for heavy consignments varies; set the flat ₹/kg fallback so heavy orders always get a price.
+- Shiprocket courier availability varies by PIN; set the flat ₹/kg fallback so orders always get a price even when no courier serves a bag to that PIN. When a quote fails, logged-in admins see the Shiprocket reason appended to the message.
 - Zoho organisations differ (Books-only vs Inventory, accounting vs physical stock mode, multi-warehouse). Confirm the *Stock figure* setting matches how your team counts sellable stock.
 - Like the rest of the checkout, run a test-mode order end-to-end on the deployed site before enabling live payments.

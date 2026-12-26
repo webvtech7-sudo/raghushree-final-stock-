@@ -23,7 +23,7 @@ function sanitize_email( $v ) { return strtolower( trim( (string) $v ) ); } func
 function wp_json_encode( $v ) { return json_encode( $v ); } function wp_salt( $s = '' ) { return 'salt'; } function get_current_user_id() { return 0; }
 function check_ajax_referer( ...$a ) { return true; }
 function wp_send_json_success( $data = null ) { throw new JsonExit( array( 'success' => true, 'data' => $data ), 200 ); } function wp_send_json_error( $data = null, $status = 400 ) { throw new JsonExit( array( 'success' => false, 'data' => $data ), $status ); }
-class WP_Error { public $code; public $message; public function __construct( $c = '', $m = '', $d = null ) { $this->code = $c; $this->message = $m; } public function get_error_code() { return $this->code; } public function get_error_message() { return $this->message; } }
+class WP_Error { public $code; public $message; public $data; public function __construct( $c = '', $m = '', $d = null ) { $this->code = $c; $this->message = $m; $this->data = $d; } public function get_error_data() { return $this->data; } public function get_error_code() { return $this->code; } public function get_error_message() { return $this->message; } }
 function is_wp_error( $v ) { return $v instanceof WP_Error; } function wp_remote_retrieve_response_code( $r ) { return $r['response']['code']; } function wp_remote_retrieve_body( $r ) { return $r['body']; }
 // Theme + payments + Zoho Books plugin surface.
 function raghushree_product_commerce( $id ) { return array( 'type' => 'polymer', 'gst_bps' => 1800, 'hsn' => '3902' ); }
