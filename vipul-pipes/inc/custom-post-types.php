@@ -1,6 +1,6 @@
 <?php
 /**
- * Custom Post Types (`products`, `raghushree_enquiry`) & Polymer Taxonomies.
+ * Custom Post Types (`products`, `raghushree_enquiry`) & product taxonomies — VIPUL Pipes.
  *
  * @package Raghushree
  */
@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Register Products CPT, Polymer Taxonomies, and Admin Enquiry Log CPT.
+ * Register Products CPT, product taxonomies, and Admin Enquiry Log CPT.
  *
  * @return void
  */
@@ -20,14 +20,14 @@ function raghushree_register_content_types() {
 		'name'               => __( 'Products', 'raghushree' ),
 		'singular_name'      => __( 'Product', 'raghushree' ),
 		'menu_name'          => __( 'Products', 'raghushree' ),
-		'add_new'            => __( 'Add Polymer Record', 'raghushree' ),
-		'add_new_item'       => __( 'Add New Polymer Product', 'raghushree' ),
-		'edit_item'          => __( 'Edit Polymer Product', 'raghushree' ),
-		'new_item'           => __( 'New Polymer Product', 'raghushree' ),
+		'add_new'            => __( 'Add New Product', 'raghushree' ),
+		'add_new_item'       => __( 'Add New Pipe Product', 'raghushree' ),
+		'edit_item'          => __( 'Edit Product', 'raghushree' ),
+		'new_item'           => __( 'New Product', 'raghushree' ),
 		'view_item'          => __( 'View Product', 'raghushree' ),
 		'search_items'       => __( 'Search Products', 'raghushree' ),
-		'not_found'          => __( 'No polymer records found.', 'raghushree' ),
-		'not_found_in_trash' => __( 'No polymer records found in Trash.', 'raghushree' ),
+		'not_found'          => __( 'No products found.', 'raghushree' ),
+		'not_found_in_trash' => __( 'No products found in Trash.', 'raghushree' ),
 	);
 
 	register_post_type(
@@ -49,21 +49,23 @@ function raghushree_register_content_types() {
 		)
 	);
 
-	// 2. Polymer Category Taxonomy (PP, HDPE, LDPE, LLDPE, PVC, PET, Recycled)
+	// 2. Pipe Category Taxonomy. The taxonomy *name* stays `polymer_category` because the
+	//    shared plugins and the `polymer_cat` URL parameter rely on it; only the labels and
+	//    the public URL slug are pipe-oriented on this site.
 	register_taxonomy(
 		'polymer_category',
 		array( 'products' ),
 		array(
 			'labels'            => array(
-				'name'          => __( 'Polymer Categories', 'raghushree' ),
-				'singular_name' => __( 'Polymer Category', 'raghushree' ),
+				'name'          => __( 'Pipe Categories', 'raghushree' ),
+				'singular_name' => __( 'Pipe Category', 'raghushree' ),
 			),
 			'public'            => true,
 			'hierarchical'      => true,
 			'show_admin_column' => true,
 			'show_in_rest'      => true,
 			'rewrite'           => array(
-				'slug'       => 'polymer-category',
+				'slug'       => 'pipe-category',
 				'with_front' => false,
 			),
 		)

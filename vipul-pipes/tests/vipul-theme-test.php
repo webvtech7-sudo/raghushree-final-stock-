@@ -33,6 +33,11 @@ $GLOBALS['theme_mods'] = array();
 $GLOBALS['options']    = array();
 $GLOBALS['actions']    = array();
 $GLOBALS['filters']    = array();
+$GLOBALS['fake_posts']  = array();
+$GLOBALS['fake_products'] = array();
+$GLOBALS['fake_terms']  = array();
+$GLOBALS['fake_thumbs'] = array();
+$GLOBALS['fake_term_list'] = array();
 
 function __( $t, $d = null ) { return $t; }
 function _e( $t, $d = null ) { echo $t; }
@@ -136,10 +141,10 @@ function wp_cache_set( ...$a ) { return true; }
 function get_post_meta( $id, $k = '', $single = false ) { return $single ? '' : array(); }
 function update_post_meta( ...$a ) { return true; }
 function delete_post_meta( ...$a ) { return true; }
-function get_post_thumbnail_id( $id = 0 ) { return 0; }
-function has_post_thumbnail( $id = 0 ) { return false; }
-function get_the_post_thumbnail_url( $id = 0, $s = '' ) { return ''; }
-function wp_get_attachment_image( $id, $size = '', $icon = false, $attr = array() ) { return '<img data-attachment="' . (int) $id . '" />'; }
+function get_post_thumbnail_id( $id = 0 ) { return isset( $GLOBALS['fake_thumbs'][ (int) $id ] ) ? (int) $GLOBALS['fake_thumbs'][ (int) $id ] : 0; }
+function has_post_thumbnail( $id = 0 ) { return get_post_thumbnail_id( $id ) > 0; }
+function get_the_post_thumbnail_url( $id = 0, $s = '' ) { return has_post_thumbnail( $id ) ? 'https://vipul.example.test/thumb-' . (int) $id . '.jpg' : ''; }
+function wp_get_attachment_image( $id, $size = '', $icon = false, $attr = array() ) { return '<img data-attachment="' . (int) $id . '" data-size="' . esc_attr( (string) $size ) . '" alt="' . esc_attr( isset( $attr['alt'] ) ? $attr['alt'] : '' ) . '" />'; }
 function wp_get_attachment_image_url( $id, $size = '' ) { return ''; }
 function wp_get_attachment_image_src( $id, $size = '' ) { return false; }
 function wp_oembed_get( $url ) { return ''; }
@@ -147,9 +152,12 @@ function is_wp_error( $v ) { return false; }
 function get_page_by_path( $slug, $o = OBJECT, $t = 'page' ) { return null; }
 function get_pages( $a = array() ) { return array(); }
 function get_posts( $a = array() ) { return array(); }
-function get_post( $id = 0 ) { return null; }
+function get_post( $id = 0 ) { $id = $id instanceof WP_Post ? $id->ID : (int) $id; return isset( $GLOBALS['fake_posts'][ $id ] ) ? $GLOBALS['fake_posts'][ $id ] : null; }
 function get_permalink( $id = 0 ) { return 'https://vipul.example.test/?p=' . (int) $id; }
-function get_the_title( $id = 0 ) { return 'Title ' . (int) $id; }
+function has_excerpt( $id = 0 ) { $p = get_post( $id ); return $p && '' !== $p->post_excerpt; }
+function get_the_excerpt( $id = 0 ) { $p = get_post( $id ); return $p ? $p->post_excerpt : ''; }
+function wp_trim_words( $t, $n = 55, $more = null ) { $w = preg_split( '/\s+/', trim( (string) $t ) ); return implode( ' ', array_slice( $w, 0, $n ) ); }
+function get_the_title( $id = 0 ) { $p = get_post( $id ); return $p ? $p->post_title : 'Title ' . (int) $id; }
 function get_the_ID() { return 0; }
 function get_queried_object_id() { return 0; }
 function get_queried_object() { return null; }
@@ -158,8 +166,8 @@ function get_post_type( $id = 0 ) { return 'page'; }
 function post_type_exists( $t ) { return true; }
 function taxonomy_exists( $t ) { return true; }
 function get_term_by( ...$a ) { return false; }
-function get_terms( $a = array() ) { return array(); }
-function get_the_terms( $id, $tax ) { return false; }
+function get_terms( $a = array() ) { return isset( $GLOBALS['fake_term_list'] ) ? $GLOBALS['fake_term_list'] : array(); }
+function get_the_terms( $id, $tax ) { return ( 'polymer_category' === $tax && ! empty( $GLOBALS['fake_terms'][ (int) $id ] ) ) ? $GLOBALS['fake_terms'][ (int) $id ] : false; }
 function get_term_link( $t ) { return 'https://vipul.example.test/term/'; }
 function get_page_template_slug( $id = 0 ) { return ''; }
 function wp_is_post_revision( $id ) { return false; }
@@ -201,20 +209,44 @@ class WP_Post {
 	public $post_name = '';
 	public $post_title = '';
 	public $post_type = 'post';
+	public $post_content = '';
+	public $post_excerpt = '';
+	public $menu_order = 0;
 }
 class WP_Term {
 	public $term_id = 0;
 	public $slug = '';
 	public $name = '';
 	public $count = 0;
+	public $description = '';
+	public $taxonomy = 'polymer_category';
 }
 class WP_Query {
 	public $posts = array();
 	public $post_count = 0;
 	public $max_num_pages = 0;
 	public $found_posts = 0;
-	public function __construct( $args = array() ) {}
-	public function have_posts() { return false; }
+	public $query_vars = array();
+	public function __construct( $args = array() ) {
+		$this->query_vars = $args;
+		$GLOBALS['last_query_args'] = $args;
+		if ( isset( $args['post_type'] ) && 'products' === $args['post_type'] && ! empty( $GLOBALS['fake_products'] ) ) {
+			foreach ( $GLOBALS['fake_products'] as $id ) {
+				if ( ! empty( $args['tax_query'][0]['terms'] ) ) {
+					$terms = get_the_terms( $id, 'polymer_category' );
+					$slugs = is_array( $terms ) ? wp_list_pluck( $terms, 'slug' ) : array();
+					if ( ! array_intersect( (array) $args['tax_query'][0]['terms'], $slugs ) ) {
+						continue;
+					}
+				}
+				$this->posts[] = get_post( $id );
+			}
+		}
+		$this->post_count    = count( $this->posts );
+		$this->found_posts   = $this->post_count;
+		$this->max_num_pages = $this->post_count ? 1 : 0;
+	}
+	public function have_posts() { return $this->post_count > 0; }
 	public function the_post() {}
 }
 function wp_reset_postdata() {}
@@ -389,5 +421,103 @@ check( false === stripos( $contact, 'polymer ' ) && false === stripos( $contact,
 raghushree_seed_initial_content( true );
 check( 1 === (int) get_option( 'vipul_pipes_seeded_v1' ), 'seeder marks its own option' );
 check( ! function_exists( 'raghushree_get_core_polymer_seed_definitions' ), 'no polymer seed definitions' );
+
+// 9. Image helper: the legacy ( $slot, $post_id, $args ) call style must honour the Featured Image, size and alt.
+$GLOBALS['fake_thumbs'][501] = 9001;
+ob_start();
+raghushree_render_image( 'vipul_prod_garden', 501, array( 'size' => 'large', 'alt' => 'Legacy call' ) );
+$legacy_html = ob_get_clean();
+check( false !== strpos( $legacy_html, 'data-attachment="9001"' ) && false !== strpos( $legacy_html, 'data-size="large"' ) && false !== strpos( $legacy_html, 'alt="Legacy call"' ), 'legacy render_image call uses the featured image, size and alt' );
+ob_start();
+raghushree_render_image( 'vipul_prod_garden', array( 'post_id' => 501, 'size' => 'large', 'alt' => 'Modern call' ) );
+$modern_html = ob_get_clean();
+check( false !== strpos( $modern_html, 'data-attachment="9001"' ) && false !== strpos( $modern_html, 'alt="Modern call"' ), 'modern render_image call uses the featured image' );
+ob_start();
+raghushree_render_image( 'vipul_prod_garden', array( 'size' => 'large', 'alt' => 'No post' ) );
+$slot_html = ob_get_clean();
+check( false === strpos( $slot_html, 'data-attachment' ) && false !== strpos( $slot_html, 'vipul-product-garden.jpg' ), 'without a post the bundled category fallback image is used' );
+$GLOBALS['fake_thumbs'] = array();
+$src = file_get_contents( dirname( __DIR__ ) . '/template-parts/sections/vipul-pipes/products-range.php' );
+check( false !== strpos( $src, "'post_id' => \$item_id" ), 'home product cards pass the product id so Featured Images show' );
+foreach ( glob( dirname( __DIR__ ) . '/template-parts/sections/*/*.php' ) as $section_file ) {
+	check( ! preg_match( '/raghushree_render_image\(\s*[^,]+,\s*\$(page_id|item_id)[^,]*,/', file_get_contents( $section_file ) ), basename( $section_file ) . ' uses the ( $slot, $args ) signature' );
+}
+
+// 10. Products are fetched whatever their category: installed pipe family, owner-created category, or none at all.
+$mk_term = function ( $id, $slug, $name, $count ) {
+	$t = new WP_Term();
+	$t->term_id = $id;
+	$t->slug = $slug;
+	$t->name = $name;
+	$t->count = $count;
+	return $t;
+};
+$term_tubing  = $mk_term( 11, 'pvc-tubing', 'PVC Tubing', 1 );
+$term_custom  = $mk_term( 12, 'garden-fittings', 'Garden Fittings', 1 );
+$GLOBALS['fake_term_list'] = array( $term_custom, $term_tubing );
+foreach ( array( 601 => 'Vipul PVC Flexible & Garden Pipes', 602 => 'Brass Garden Connector', 603 => 'Farm Water Tank Hose' ) as $pid => $title ) {
+	$post = new WP_Post();
+	$post->ID = $pid;
+	$post->post_title = $title;
+	$post->post_type = 'products';
+	$post->post_name = sanitize_title( $title );
+	$GLOBALS['fake_posts'][ $pid ] = $post;
+	$GLOBALS['fake_products'][]    = $pid;
+}
+$GLOBALS['fake_terms'][601] = array( $term_tubing );
+$GLOBALS['fake_terms'][602] = array( $term_custom );
+$GLOBALS['fake_thumbs'][602] = 7002;
+$GLOBALS['options']['raghushree_catalog_v2'] = 1;
+$GLOBALS['options']['raghushree_legacy_catalog_ids'] = array( 601, 602, 603 ); // a stale snapshot must never hide products here
+
+$vipul_products = raghushree_get_vipul_products( true );
+check( 3 === count( $vipul_products ), 'all three published products are fetched (got ' . count( $vipul_products ) . ')' );
+check( empty( $GLOBALS['last_query_args']['tax_query'] ) && empty( $GLOBALS['last_query_args']['post__not_in'] ), 'home product query has no category or legacy-id restriction' );
+$by_id = array();
+foreach ( $vipul_products as $item ) {
+	$by_id[ $item['id'] ] = $item;
+}
+check( 'pvc-tubing' === $by_id[601]['category_slug'] && 'PVC Tubing & Garden Pipes' === $by_id[601]['category_label'] && $by_id[601]['is_vipul_brand'], 'installed pipe family keeps its verified copy' );
+check( 'garden-fittings' === $by_id[602]['category_slug'] && 'Garden Fittings' === $by_id[602]['category_label'] && $by_id[602]['has_real_image'], 'owner-created category is described by its term and the featured image is detected' );
+check( 'other-pipes' === $by_id[603]['category_slug'] && 'Other Pipes & Hoses' === $by_id[603]['category_label'], 'uncategorized product lands in the other bucket' );
+check( 601 === $vipul_products[0]['id'], 'VIPUL-branded product is listed first' );
+$pills = raghushree_vipul_catalog_categories( $vipul_products );
+check( array( 'pvc-tubing', 'garden-fittings', 'other-pipes' ) === array_keys( $pills ) && 1 === $pills['garden-fittings']['count'], 'filter categories: verified family, then custom, then other' );
+
+$html = render( 'front-page.php', array( 'front' => true ) );
+check( 3 === substr_count( $html, 'data-vipul-product-card' ), 'home grid renders every product' );
+check( false !== strpos( $html, 'data-vipul-filter="garden-fittings"' ) && false !== strpos( $html, 'data-vipul-filter="other-pipes"' ), 'filter pills include custom and other categories' );
+check( false !== strpos( $html, 'data-attachment="7002"' ), 'product card shows the product Featured Image' );
+check( false !== strpos( $html, 'Brass Garden Connector' ) && false !== strpos( $html, 'Farm Water Tank Hose' ), 'custom and uncategorized products are visible on the home page' );
+check( false !== strpos( $html, 'Browse Full VIPUL Pipes Catalogue' ), 'catalogue button is VIPUL-branded' );
+
+// Products listing: all products, real categories in the sidebar, other bucket grouped.
+$html = render( 'archive-products.php', array( 'template' => '', 'page' => 'products' ) );
+check( false !== strpos( $html, '3 products found' ), 'listing counts all products' );
+check( false !== strpos( $html, 'polymer_cat=garden-fittings' ) && false !== strpos( $html, 'Garden Fittings' ), 'listing sidebar lists the owner-created category' );
+check( false !== strpos( $html, 'Other Pipes &amp; Hoses' ) || false !== strpos( $html, 'Other Pipes & Hoses' ), 'listing groups uncategorized products under Other Pipes & Hoses' );
+check( substr_count( $html, 'data-product-id=' ) >= 3 || substr_count( $html, 'product-card' ) >= 3, 'listing renders a card per product' );
+check( empty( $GLOBALS['last_query_args']['post__not_in'] ) && empty( $GLOBALS['last_query_args']['tax_query'] ), 'listing query has no category or legacy-id restriction by default' );
+$_GET['polymer_cat'] = 'garden-fittings';
+$html = render( 'archive-products.php', array( 'template' => '', 'page' => 'products' ) );
+check( false !== strpos( $html, '1 product found' ) && false !== strpos( $html, 'Brass Garden Connector' ) && false === strpos( $html, 'Farm Water Tank Hose' ), 'category filter narrows the listing' );
+unset( $_GET['polymer_cat'] );
+
+// Trust section: pillars, honest empty states, dealer card and FAQ are all present and styled.
+$trust = render( 'front-page.php', array( 'front' => true ) );
+foreach ( array( 'vipul-trust-pillars', 'vipul-trust-panel__head', 'vipul-honest-box__icon', 'vipul-video-placeholder__play', 'vipul-dealer-details', 'vipul-faq-wrap__list', 'vipul-action-grid' ) as $cls ) {
+	check( false !== strpos( $trust, $cls ), "trust/purchase markup has .$cls" );
+}
+check( false === strpos( $trust, 'Appearance → Customize' ), 'no admin instructions shown to visitors' );
+$css = file_get_contents( dirname( __DIR__ ) . '/assets/css/vipul-pipes.css' );
+foreach ( array( '.vipul-trust-pillars', '.vipul-trust-grid', '.vipul-trust-panel', '.vipul-honest-box', '.vipul-video-placeholder', '.vipul-dealer-card', '.vipul-faq-wrap', '.vipul-purchase__head', '.vipul-action-grid', '.vipul-action-tile' ) as $sel ) {
+	check( false !== strpos( $css, $sel . ' {' ) || false !== strpos( $css, $sel . ',' ), "stylesheet styles $sel" );
+}
+
+// Catalog installer never snapshots existing products as hidden "legacy" items on this site.
+$installer = file_get_contents( dirname( __DIR__ ) . '/inc/catalog-v2.php' );
+check( false === strpos( $installer, "add_option( 'raghushree_legacy_catalog_ids'" ), 'installer does not create a legacy snapshot' );
+$listing_src = file_get_contents( dirname( __DIR__ ) . '/template-parts/sections/product/listing-content.php' );
+check( false === strpos( $listing_src, 'raghushree_legacy_catalog_ids' ), 'listing ignores legacy snapshot' );
 
 echo "VIPUL Pipes theme smoke tests passed.\n";

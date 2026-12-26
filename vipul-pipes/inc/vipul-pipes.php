@@ -113,100 +113,229 @@ function raghushree_vipul_pipe_categories() {
 }
 
 /**
- * Retrieve verified VIPUL & agricultural pipe products from WordPress `products` CPT.
+ * Category metadata for a product's `polymer_category` term on this site.
  *
- * Prioritizes products explicitly branded VIPUL, followed by verified pipe products
- * in the catalog. If no pipe products are published in WordPress yet (e.g., before
- * New Catalog Setup is run), returns factual catalog overview items derived strictly
- * from `raghushree_catalog_definitions()` with zero fabricated prices or specs.
+ * The four VIPUL pipe families carry verified bilingual copy; any other category the
+ * site owner creates in Products → Pipe Categories is described by the term itself, and
+ * products without a category are grouped under "Other Pipes & Hoses". Nothing is hidden.
  *
- * @return array<int, array<string, mixed>>
+ * @param WP_Term|string|null $term Term object, term slug, or null/'' for uncategorized.
+ * @return array<string, string> slug, title, hindi_label, summary, use_case, slot.
  */
-function raghushree_get_vipul_products() {
-	$pipe_cats = raghushree_vipul_pipe_categories();
-	$cat_slugs = array_keys( $pipe_cats );
-	$items     = array();
+function raghushree_vipul_category_meta( $term = null ) {
+	$known = raghushree_vipul_pipe_categories();
+	$slug  = '';
+	$name  = '';
+	$desc  = '';
 
-	if ( class_exists( 'WP_Query' ) && post_type_exists( 'products' ) ) {
-		$query_args = array(
-			'post_type'              => 'products',
-			'post_status'            => 'publish',
-			'posts_per_page'         => 24,
-			'orderby'                => array(
-				'menu_order' => 'ASC',
-				'title'      => 'ASC',
-			),
-			'no_found_rows'          => true,
-			'update_post_term_cache' => true,
-			'update_post_meta_cache' => true,
-			'tax_query'              => array(
-				array(
-					'taxonomy' => 'polymer_category',
-					'field'    => 'slug',
-					'terms'    => $cat_slugs,
-				),
-			),
-		);
-
-		if ( get_option( 'raghushree_catalog_v2' ) ) {
-			$query_args['post__not_in'] = (array) get_option( 'raghushree_legacy_catalog_ids', array() );
-		}
-
-		$query = new WP_Query( $query_args );
-
-		if ( $query->have_posts() ) {
-			foreach ( $query->posts as $prod_post ) {
-				$data     = raghushree_get_product_data( $prod_post->ID );
-				$cat_slug = 'pvc-tubing';
-				if ( ! empty( $data['categories'] ) ) {
-					foreach ( $data['categories'] as $term ) {
-						if ( isset( $pipe_cats[ $term->slug ] ) ) {
-							$cat_slug = $term->slug;
-							break;
-						}
-					}
-				}
-
-				$is_vipul = ( false !== stripos( $data['title'], 'vipul' ) );
-				$price    = function_exists( 'raghushree_product_price_summary' )
-					? raghushree_product_price_summary( (int) $data['id'] )
-					: array( 'has_price' => false, 'label' => '', 'price_paise' => 0, 'display' => '' );
-
-				$has_featured = has_post_thumbnail( (int) $data['id'] );
-				$slot         = raghushree_vipul_product_image_slot( $cat_slug );
-
-				$items[] = array(
-					'id'              => (int) $data['id'],
-					'title'           => $data['title'],
-					'permalink'       => $data['permalink'],
-					'category_slug'   => $cat_slug,
-					'category_label'  => $pipe_cats[ $cat_slug ]['title'],
-					'hindi_label'     => $pipe_cats[ $cat_slug ]['hindi_label'],
-					'short_desc'      => '' !== trim( (string) $data['short_desc'] ) ? $data['short_desc'] : $pipe_cats[ $cat_slug ]['summary'],
-					'use_case'        => $pipe_cats[ $cat_slug ]['use_case'],
-					'image_slot'      => $slot,
-					'has_real_image'  => $has_featured,
-					'is_vipul_brand'  => $is_vipul,
-					'price'           => $price,
-					'features'        => $data['features'],
-					'apps_rows'       => $data['apps_rows'],
-					'tech_specs'      => $data['tech_specs'],
-					'packaging'       => $data['packaging'],
-					'pack_size'       => $data['pack_size'],
-					'moq'             => $data['moq'],
-					'availability'    => $data['availability'],
-					'grades_terms'    => $data['grades_terms'],
-					'forms_terms'     => $data['forms_terms'],
-					'is_catalog_post' => true,
-				);
+	if ( $term instanceof WP_Term ) {
+		$slug = (string) $term->slug;
+		$name = (string) $term->name;
+		$desc = isset( $term->description ) ? trim( wp_strip_all_tags( (string) $term->description ) ) : '';
+	} elseif ( is_string( $term ) && '' !== $term ) {
+		$slug = sanitize_title( $term );
+		$name = ucwords( str_replace( '-', ' ', $slug ) );
+		if ( function_exists( 'get_term_by' ) ) {
+			$found = get_term_by( 'slug', $slug, 'polymer_category' );
+			if ( $found instanceof WP_Term ) {
+				$name = (string) $found->name;
+				$desc = isset( $found->description ) ? trim( wp_strip_all_tags( (string) $found->description ) ) : '';
 			}
 		}
 	}
 
-	// Fallback strictly from verified `raghushree_catalog_definitions()` when no pipe CPT posts are installed yet.
+	if ( '' !== $slug && isset( $known[ $slug ] ) ) {
+		return array_merge( array( 'slug' => $slug ), $known[ $slug ] );
+	}
+
+	if ( '' === $slug ) {
+		return array(
+			'slug'        => 'other-pipes',
+			'title'       => 'Other Pipes & Hoses',
+			'hindi_label' => 'अन्य पाइप्स और होज़',
+			'summary'     => 'Additional pipe and hose products supplied by VIPUL Pipes.',
+			'use_case'    => '',
+			'slot'        => 'vipul_prod_garden',
+		);
+	}
+
+	return array(
+		'slug'        => $slug,
+		'title'       => $name,
+		'hindi_label' => '',
+		'summary'     => $desc,
+		'use_case'    => '',
+		'slot'        => raghushree_vipul_product_image_slot( $slug ),
+	);
+}
+
+/**
+ * Pick the display category for a product: the first verified pipe family it belongs
+ * to, otherwise its first category, otherwise the "other" bucket.
+ *
+ * @param array<int, WP_Term>|false|null $terms Terms from get_the_terms().
+ * @return array<string, string>
+ */
+function raghushree_vipul_product_category( $terms ) {
+	$known = raghushree_vipul_pipe_categories();
+	if ( is_array( $terms ) && ! empty( $terms ) ) {
+		foreach ( $terms as $term ) {
+			if ( $term instanceof WP_Term && isset( $known[ $term->slug ] ) ) {
+				return raghushree_vipul_category_meta( $term );
+			}
+		}
+		foreach ( $terms as $term ) {
+			if ( $term instanceof WP_Term ) {
+				return raghushree_vipul_category_meta( $term );
+			}
+		}
+	}
+	return raghushree_vipul_category_meta( null );
+}
+
+/**
+ * Ordered category list for a product set (filter pills, sidebars): verified pipe
+ * families first in their canonical order, then owner-created categories A–Z, then the
+ * "other" bucket. Each entry carries a `count`.
+ *
+ * @param array<int, array<string, mixed>> $products Items from raghushree_get_vipul_products().
+ * @return array<string, array<string, mixed>>
+ */
+function raghushree_vipul_catalog_categories( $products ) {
+	$known  = raghushree_vipul_pipe_categories();
+	$counts = array();
+	$extra  = array();
+
+	foreach ( $products as $item ) {
+		$slug = isset( $item['category_slug'] ) ? (string) $item['category_slug'] : '';
+		if ( '' === $slug ) {
+			continue;
+		}
+		$counts[ $slug ] = isset( $counts[ $slug ] ) ? $counts[ $slug ] + 1 : 1;
+		if ( ! isset( $known[ $slug ] ) && ! isset( $extra[ $slug ] ) ) {
+			$extra[ $slug ] = array(
+				'slug'        => $slug,
+				'title'       => isset( $item['category_label'] ) ? (string) $item['category_label'] : $slug,
+				'hindi_label' => isset( $item['hindi_label'] ) ? (string) $item['hindi_label'] : '',
+				'summary'     => '',
+				'use_case'    => '',
+				'slot'        => isset( $item['image_slot'] ) ? (string) $item['image_slot'] : 'vipul_prod_garden',
+			);
+		}
+	}
+
+	$other = null;
+	if ( isset( $extra['other-pipes'] ) ) {
+		$other = $extra['other-pipes'];
+		unset( $extra['other-pipes'] );
+	}
+	uasort(
+		$extra,
+		function ( $a, $b ) {
+			return strcasecmp( (string) $a['title'], (string) $b['title'] );
+		}
+	);
+
+	$ordered = array();
+	foreach ( $known as $slug => $meta ) {
+		if ( ! empty( $counts[ $slug ] ) ) {
+			$ordered[ $slug ] = array_merge( array( 'slug' => $slug ), $meta, array( 'count' => $counts[ $slug ] ) );
+		}
+	}
+	foreach ( $extra as $slug => $meta ) {
+		$ordered[ $slug ] = array_merge( $meta, array( 'count' => $counts[ $slug ] ) );
+	}
+	if ( $other ) {
+		$ordered['other-pipes'] = array_merge( $other, array( 'count' => $counts['other-pipes'] ) );
+	}
+
+	return $ordered;
+}
+
+/**
+ * Retrieve every published product on this site for the home page product range.
+ *
+ * All published `products` are fetched — whatever category they are in (or none), and
+ * however they were created (New Catalog Setup, Products → Add New, import). Nothing is
+ * filtered out by a hard-coded category list or a legacy-catalog snapshot. Only when
+ * the site has no products at all does the section fall back to factual catalog
+ * overview items from `raghushree_catalog_definitions()` (no prices, no specs).
+ *
+ * @param bool $refresh Bypass the per-request cache (the section is rendered up to three times per page).
+ * @return array<int, array<string, mixed>>
+ */
+function raghushree_get_vipul_products( $refresh = false ) {
+	static $cache = null;
+	if ( null !== $cache && ! $refresh ) {
+		return $cache;
+	}
+
+	$known = raghushree_vipul_pipe_categories();
+	$items = array();
+
+	if ( class_exists( 'WP_Query' ) && post_type_exists( 'products' ) ) {
+		$query = new WP_Query(
+			array(
+				'post_type'              => 'products',
+				'post_status'            => 'publish',
+				'posts_per_page'         => 60,
+				'orderby'                => array(
+					'menu_order' => 'ASC',
+					'title'      => 'ASC',
+				),
+				'no_found_rows'          => true,
+				'ignore_sticky_posts'    => true,
+				'update_post_term_cache' => true,
+				'update_post_meta_cache' => true,
+			)
+		);
+
+		foreach ( (array) $query->posts as $prod_post ) {
+			$post_id = $prod_post instanceof WP_Post ? (int) $prod_post->ID : (int) $prod_post;
+			$data    = raghushree_get_product_data( $post_id );
+			if ( empty( $data ) ) {
+				continue;
+			}
+
+			$cat          = raghushree_vipul_product_category( isset( $data['categories'] ) ? $data['categories'] : null );
+			$is_vipul     = ( false !== stripos( (string) $data['title'], 'vipul' ) );
+			$price        = function_exists( 'raghushree_product_price_summary' )
+				? raghushree_product_price_summary( $post_id )
+				: array( 'has_price' => false, 'label' => '', 'price_paise' => 0, 'display' => '' );
+			$has_featured = has_post_thumbnail( $post_id );
+			$short_desc   = isset( $data['short_desc'] ) ? trim( (string) $data['short_desc'] ) : '';
+
+			$items[] = array(
+				'id'              => $post_id,
+				'title'           => (string) $data['title'],
+				'permalink'       => (string) $data['permalink'],
+				'category_slug'   => $cat['slug'],
+				'category_label'  => $cat['title'],
+				'hindi_label'     => $cat['hindi_label'],
+				'short_desc'      => '' !== $short_desc ? $short_desc : $cat['summary'],
+				'use_case'        => $cat['use_case'],
+				'image_slot'      => $cat['slot'],
+				'has_real_image'  => $has_featured,
+				'is_vipul_brand'  => $is_vipul,
+				'price'           => $price,
+				'features'        => isset( $data['features'] ) ? $data['features'] : array(),
+				'apps_rows'       => isset( $data['apps_rows'] ) ? $data['apps_rows'] : array(),
+				'tech_specs'      => isset( $data['tech_specs'] ) ? $data['tech_specs'] : array(),
+				'packaging'       => isset( $data['packaging'] ) ? $data['packaging'] : '',
+				'pack_size'       => isset( $data['pack_size'] ) ? $data['pack_size'] : '',
+				'moq'             => isset( $data['moq'] ) ? $data['moq'] : '',
+				'availability'    => isset( $data['availability'] ) ? $data['availability'] : '',
+				'grades_terms'    => isset( $data['grades_terms'] ) ? $data['grades_terms'] : array(),
+				'forms_terms'     => isset( $data['forms_terms'] ) ? $data['forms_terms'] : array(),
+				'is_catalog_post' => true,
+			);
+		}
+	}
+
+	// Fallback strictly from verified `raghushree_catalog_definitions()` when the site has no products yet.
 	if ( empty( $items ) && function_exists( 'raghushree_catalog_definitions' ) ) {
 		$defs = raghushree_catalog_definitions();
-		foreach ( $pipe_cats as $slug => $meta ) {
+		foreach ( $known as $slug => $meta ) {
 			if ( empty( $defs[ $slug ]['products'] ) ) {
 				continue;
 			}
@@ -240,16 +369,25 @@ function raghushree_get_vipul_products() {
 		}
 	}
 
-	// Always sort VIPUL flagship products first while keeping consistent category ordering.
+	// VIPUL-branded products first, then the verified pipe families in canonical order,
+	// then owner-created categories, then "other"; A–Z inside each group.
+	$rank = array_flip( array_keys( $known ) );
 	usort(
 		$items,
-		function ( $a, $b ) {
+		function ( $a, $b ) use ( $rank ) {
 			if ( $a['is_vipul_brand'] !== $b['is_vipul_brand'] ) {
 				return $a['is_vipul_brand'] ? -1 : 1;
+			}
+			$ra = isset( $rank[ $a['category_slug'] ] ) ? $rank[ $a['category_slug'] ] : ( 'other-pipes' === $a['category_slug'] ? 999 : 100 );
+			$rb = isset( $rank[ $b['category_slug'] ] ) ? $rank[ $b['category_slug'] ] : ( 'other-pipes' === $b['category_slug'] ? 999 : 100 );
+			if ( $ra !== $rb ) {
+				return $ra < $rb ? -1 : 1;
 			}
 			return strcasecmp( (string) $a['title'], (string) $b['title'] );
 		}
 	);
+
+	$cache = $items;
 
 	return $items;
 }

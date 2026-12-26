@@ -95,6 +95,20 @@ function raghushree_maybe_seed_on_init() {
 add_action( 'init', 'raghushree_maybe_seed_on_init', 30 );
 
 /**
+ * Flush rewrite rules once per rewrite revision (e.g. the `pipe-category` taxonomy slug)
+ * so sites that updated the theme without re-activating it do not serve 404s.
+ *
+ * @return void
+ */
+function raghushree_maybe_flush_rewrites() {
+	if ( '2' !== (string) get_option( 'vipul_pipes_rewrite_version' ) ) {
+		flush_rewrite_rules();
+		update_option( 'vipul_pipes_rewrite_version', '2' );
+	}
+}
+add_action( 'init', 'raghushree_maybe_flush_rewrites', 40 );
+
+/**
  * Appearance → VIPUL Pipes Setup admin page.
  *
  * @return void

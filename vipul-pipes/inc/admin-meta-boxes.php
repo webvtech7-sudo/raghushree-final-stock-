@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 function raghushree_register_admin_meta_boxes() {
 	add_meta_box(
 		'raghushree_product_specs_box',
-		__( 'Raghushree Polymer Product Specifications & Supply Data', 'raghushree' ),
+		__( 'VIPUL Pipes Product Specifications & Supply Data', 'raghushree' ),
 		'raghushree_render_product_meta_box',
 		'products',
 		'normal',
@@ -104,8 +104,8 @@ function raghushree_render_product_meta_box( $post ) {
 	<details><summary><strong><?php esc_html_e( 'Additional structured details (optional)', 'raghushree' ); ?></strong></summary><p class="description"><?php esc_html_e( 'Use these optional fields for tables and FAQs. Existing values are kept. You can also write all your details as normal paragraphs or lists in the main editor.', 'raghushree' ); ?></p>
 	<table class="form-table" role="presentation">
 		<tr>
-			<th><label for="raghushree_polymer_code"><?php esc_html_e( 'Polymer Short Code', 'raghushree' ); ?></label></th>
-			<td><input type="text" id="raghushree_polymer_code" name="raghushree_polymer_code" value="<?php echo esc_attr( $fields['polymer_code'] ); ?>" class="regular-text" placeholder="e.g. PP, HDPE, LDPE" /></td>
+			<th><label for="raghushree_polymer_code"><?php esc_html_e( 'Product Short Code', 'raghushree' ); ?></label></th>
+			<td><input type="text" id="raghushree_polymer_code" name="raghushree_polymer_code" value="<?php echo esc_attr( $fields['polymer_code'] ); ?>" class="regular-text" placeholder="e.g. VPG-25, SUC-50" /></td>
 		</tr>
 		<tr>
 			<th><label for="raghushree_image_slot"><?php esc_html_e( 'Placeholder Image Key', 'raghushree' ); ?></label></th>
@@ -113,7 +113,7 @@ function raghushree_render_product_meta_box( $post ) {
 				<select id="raghushree_image_slot" name="raghushree_image_slot">
 					<?php
 					foreach ( raghushree_get_placeholder_registry() as $slot_key => $slot_info ) :
-						$is_product_slot = isset( $slot_info['group'] ) && 'products' === $slot_info['group'];
+						$is_product_slot = isset( $slot_info['group'] ) && 'products' === $slot_info['group'] && empty( $slot_info['hidden'] );
 						if ( ! $is_product_slot && $slot_key !== $fields['image_slot'] ) {
 							continue;
 						}

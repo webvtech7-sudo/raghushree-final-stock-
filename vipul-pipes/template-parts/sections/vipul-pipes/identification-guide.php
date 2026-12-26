@@ -95,14 +95,14 @@ $guide_steps = array(
 						<div class="vipul-id-panel__media-wrap">
 							<div class="vipul-id-panel__media">
 								<?php
-								echo raghushree_render_image(
+								raghushree_render_image(
 									$step['slot'],
-									$page_id,
 									array(
-										'size' => 'full',
-										'alt'  => $step['alt'],
+										'size'  => 'large',
+										'sizes' => '(min-width: 900px) 520px, 100vw',
+										'alt'   => $step['alt'],
 									)
-								); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+								);
 								?>
 							</div>
 						</div>

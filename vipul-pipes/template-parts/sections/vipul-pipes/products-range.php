@@ -13,14 +13,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 $products   = raghushree_get_vipul_products();
-$categories = raghushree_vipul_pipe_categories();
+$categories = raghushree_vipul_catalog_categories( $products );
 $page_id    = get_queried_object_id();
-
-$cat_counts = array();
-foreach ( $products as $item ) {
-	$slug = $item['category_slug'];
-	$cat_counts[ $slug ] = isset( $cat_counts[ $slug ] ) ? $cat_counts[ $slug ] + 1 : 1;
-}
 ?>
 <section id="vipul-products" class="section surface--white" aria-labelledby="vipul-products-title">
 	<div class="container">
@@ -43,12 +37,10 @@ foreach ( $products as $item ) {
 				<span class="vipul-filter-pill__count"><?php echo esc_html( (string) count( $products ) ); ?></span>
 			</button>
 			<?php foreach ( $categories as $slug => $meta ) : ?>
-				<?php if ( ! empty( $cat_counts[ $slug ] ) ) : ?>
-					<button type="button" class="vipul-filter-pill" data-vipul-filter="<?php echo esc_attr( $slug ); ?>" aria-pressed="false">
-						<span><?php echo esc_html( $meta['title'] ); ?></span>
-						<span class="vipul-filter-pill__count"><?php echo esc_html( (string) $cat_counts[ $slug ] ); ?></span>
-					</button>
-				<?php endif; ?>
+				<button type="button" class="vipul-filter-pill" data-vipul-filter="<?php echo esc_attr( $slug ); ?>" aria-pressed="false">
+					<span><?php echo esc_html( $meta['title'] ); ?></span>
+					<span class="vipul-filter-pill__count"><?php echo esc_html( (string) $meta['count'] ); ?></span>
+				</button>
 			<?php endforeach; ?>
 		</div>
 
@@ -74,14 +66,15 @@ foreach ( $products as $item ) {
 							<span class="vipul-product-card__brand-badge">VIPUL · विपुल</span>
 						<?php endif; ?>
 						<?php
-						echo raghushree_render_image(
+						raghushree_render_image(
 							$item['image_slot'],
-							$item_id > 0 ? $item_id : $page_id,
 							array(
-								'size' => 'full',
-								'alt'  => $item['title'],
+								'post_id' => $item_id,
+								'size'    => 'large',
+								'sizes'   => '(min-width: 1200px) 300px, (min-width: 640px) 45vw, 90vw',
+								'alt'     => $item['title'],
 							)
-						); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+						);
 						?>
 					</a>
 
@@ -119,7 +112,7 @@ foreach ( $products as $item ) {
 
 		<div class="vipul-products-footer">
 			<a class="btn btn--secondary" href="<?php echo esc_url( raghushree_get_products_url() ); ?>">
-				<span><?php esc_html_e( 'Browse Full Raghushree Catalogue', 'raghushree' ); ?></span>
+				<span><?php esc_html_e( 'Browse Full VIPUL Pipes Catalogue', 'raghushree' ); ?></span>
 				<?php echo raghushree_icon( 'arrow-right', 'icon-arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 			</a>
 		</div>

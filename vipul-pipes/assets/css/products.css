@@ -119,6 +119,8 @@
 .catalog-sidebar h3 { color: #71828a; text-transform: uppercase; letter-spacing: .1em; font-size: .67rem; margin: 24px 0 8px; }
 .catalog-sidebar__link { display: block; padding: 10px 12px; border-radius: 8px; color: var(--heading); font-size: .88rem; text-decoration: none; }
 .catalog-sidebar__link:hover, .catalog-sidebar__link.is-active { background: var(--accent-06); color: var(--cta); font-weight: 700; }
+.catalog-sidebar__count { color: #71828a; font-weight: 500; font-size: .8em; }
+.catalog-sidebar__link.is-active .catalog-sidebar__count { color: inherit; }
 .catalog-search { display: flex; gap: 10px; }
 .catalog-search input { flex: 1; min-width: 0; padding: 12px 15px; border: 1px solid #d6e0e5; border-radius: 8px; }
 .catalog-count { color: #677b84; margin: 18px 0 26px; font-size: .85rem; }

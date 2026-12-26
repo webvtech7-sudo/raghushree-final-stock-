@@ -59,14 +59,14 @@ $recognition_points = array(
 			<div class="vipul-recognition-feature__visual">
 				<div class="vipul-recognition-feature__media">
 					<?php
-					echo raghushree_render_image(
+					raghushree_render_image(
 						'vipul_logo_mark',
-						$page_id,
 						array(
-							'size' => 'full',
-							'alt'  => 'VIPUL Pipes official brand logo and bilingual lockup',
+							'size'  => 'full',
+							'sizes' => '(min-width: 768px) 420px, 80vw',
+							'alt'   => 'VIPUL Pipes official brand logo and bilingual lockup',
 						)
-					); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					);
 					?>
 				</div>
 				<div class="vipul-recognition-feature__caption">

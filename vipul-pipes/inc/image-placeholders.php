@@ -687,7 +687,7 @@ function raghushree_get_placeholder_registry() {
 			'label'       => 'VIPUL Pipes · Identification — Coil Packaging & Strap',
 		),
 		'vipul_prod_garden' => array(
-			'group'       => 'vipul',
+			'group'       => 'products',
 			'local_file'  => 'assets/images/vipul/vipul-product-garden.jpg',
 			'base_url'    => $photos['pipes'],
 			'width'       => 1000,
@@ -696,7 +696,7 @@ function raghushree_get_placeholder_registry() {
 			'label'       => 'VIPUL Pipes · Product Fallback — PVC Flexible & Garden Pipes',
 		),
 		'vipul_prod_suction' => array(
-			'group'       => 'vipul',
+			'group'       => 'products',
 			'local_file'  => 'assets/images/vipul/vipul-product-suction.jpg',
 			'base_url'    => $photos['pipes'],
 			'width'       => 1000,
@@ -705,7 +705,7 @@ function raghushree_get_placeholder_registry() {
 			'label'       => 'VIPUL Pipes · Product Fallback — PVC Suction Pipes',
 		),
 		'vipul_prod_layflat' => array(
-			'group'       => 'vipul',
+			'group'       => 'products',
 			'local_file'  => 'assets/images/vipul/vipul-product-layflat.jpg',
 			'base_url'    => $photos['pipes'],
 			'width'       => 1000,
@@ -714,7 +714,7 @@ function raghushree_get_placeholder_registry() {
 			'label'       => 'VIPUL Pipes · Product Fallback — Lay Flat Pipes',
 		),
 		'vipul_prod_hose' => array(
-			'group'       => 'vipul',
+			'group'       => 'products',
 			'local_file'  => 'assets/images/vipul/vipul-product-hose.jpg',
 			'base_url'    => $photos['pipes'],
 			'width'       => 1000,
@@ -800,7 +800,7 @@ function raghushree_get_placeholder_registry() {
 	// their image slots keep resolving (for shared helpers) but are not offered as
 	// Customizer upload controls.
 	foreach ( $registry as $slot_key => $slot ) {
-		if ( in_array( $slot['group'], array( 'home', 'about' ), true ) ) {
+		if ( in_array( $slot['group'], array( 'home', 'about' ), true ) || 0 === strpos( $slot_key, 'polymer_' ) ) {
 			$registry[ $slot_key ]['hidden'] = true;
 		}
 	}
@@ -893,7 +893,24 @@ function raghushree_get_image_url( $slot_key, $post_id = 0 ) {
  * @param array<string, mixed> $args     Optional arguments: post_id, attachment_id, size, sizes, priority, alt, class.
  * @return void
  */
-function raghushree_render_image( $slot_key, $args = array() ) {
+function raghushree_render_image( $slot_key, $args = array(), $legacy_args = array() ) {
+	// Back-compat: the VIPUL sections were written against a ( $slot_key, $post_id, $args )
+	// signature. Accept that call style so a product's Featured Image, the requested
+	// size and the alt text are honoured instead of being silently dropped.
+	if ( is_scalar( $args ) && is_numeric( $args ) ) {
+		$legacy_post_id = (int) $args;
+		$args           = is_array( $legacy_args ) ? $legacy_args : array();
+		if ( empty( $args['post_id'] ) ) {
+			$args['post_id'] = $legacy_post_id;
+		}
+	}
+	if ( ! is_array( $args ) ) {
+		$args = array();
+	}
+	if ( ( isset( $args['loading'] ) && 'eager' === $args['loading'] ) || ( isset( $args['fetchpriority'] ) && 'high' === $args['fetchpriority'] ) ) {
+		$args['priority'] = true;
+	}
+
 	$defaults = array(
 		'post_id'       => 0,
 		'attachment_id' => 0,

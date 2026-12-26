@@ -17,20 +17,17 @@ function raghushree_catalog_admin_menu() { add_submenu_page( 'edit.php?post_type
 add_action( 'admin_menu', 'raghushree_catalog_admin_menu' );
 function raghushree_catalog_admin_screen() {
 	if ( ! current_user_can( 'manage_options' ) ) { return; }
-	?><div class="wrap"><h1>New Product Catalog</h1><p>Back up first. This creates the requested categories and product listings without deleting or changing existing products or orders. The new archive will show the new catalog after successful installation; old product URLs remain available. New products have no online prices or shipping dimensions until configured in Product Master.</p>
+	?><div class="wrap"><h1>VIPUL Pipes Catalog Setup</h1><p>Creates the four pipe categories (PVC Tubing, PVC Suction Pipes, Lay Flat Pipes, Industrial Hoses) and their product listings. Safe to run again: existing products and orders are never deleted or changed, and products you added yourself stay visible. New products have no online prices or shipping dimensions until configured in Product Master.</p>
 	<?php if ( isset( $_GET['catalog_result'] ) ) : ?><div class="notice <?php echo 'success' === sanitize_key( wp_unslash( $_GET['catalog_result'] ) ) ? 'notice-success' : 'notice-error'; ?>"><p><?php echo 'success' === sanitize_key( wp_unslash( $_GET['catalog_result'] ) ) ? 'Catalog installed. Configure prices, GST, HSN, images and dimensions before selling.' : 'Some catalog items could not be created. Check the site and try again; existing products were not removed.'; ?></p></div><?php endif; ?>
 	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="raghushree_install_catalog"><?php wp_nonce_field( 'raghushree_install_catalog' ); ?><button class="button button-primary" type="submit">Install / repair requested catalog</button></form></div><?php
 }
 function raghushree_install_catalog() {
 	if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Permission denied.' ); }
 	check_admin_referer( 'raghushree_install_catalog' );
-	// Preserve the old public catalog without deleting records; do this only once,
-	// before creating any new entries, so retries never hide newly added products.
-	if ( false === get_option( 'raghushree_legacy_catalog_ids', false ) ) {
-		$legacy = get_posts( array( 'post_type' => 'products', 'post_status' => 'any', 'fields' => 'ids', 'posts_per_page' => -1, 'no_found_rows' => true ) );
-		add_option( 'raghushree_legacy_catalog_ids', array_map( 'intval', $legacy ), '', false );
-		if ( false === get_option( 'raghushree_legacy_catalog_ids', false ) ) { wp_die( 'Could not save the existing catalog snapshot. No new products were created; check database access and try again.' ); }
-	}
+	// VIPUL site: there is no legacy polymer catalog to hide. Products created here by hand
+	// (Products → Add New) stay visible alongside the installed pipe catalog, and the
+	// installer is idempotent (existing entries are re-linked to their category, never duplicated).
+	delete_option( 'raghushree_legacy_catalog_ids' );
 	$ok = true;
 	foreach ( raghushree_catalog_definitions() as $slug => $category ) {
 		$term = get_term_by( 'slug', $slug, 'polymer_category' );

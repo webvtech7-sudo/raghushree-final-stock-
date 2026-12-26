@@ -73,14 +73,14 @@ $applications = array(
 					<div class="vipul-app-card__media">
 						<span class="vipul-app-card__badge"><?php echo esc_html( $app['hi_title'] ); ?></span>
 						<?php
-						echo raghushree_render_image(
+						raghushree_render_image(
 							$app['slot'],
-							$page_id,
 							array(
-								'size' => 'raghushree-card',
-								'alt'  => $app['alt'],
+								'size'  => 'raghushree-card',
+								'sizes' => '(min-width: 720px) 50vw, 100vw',
+								'alt'   => $app['alt'],
 							)
-						); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+						);
 						?>
 					</div>
 					<div class="vipul-app-card__body">

@@ -105,14 +105,14 @@ get_template_part(
 			</div>
 			<div class="split-layout__media">
 				<?php
-				echo raghushree_render_image(
+				raghushree_render_image(
 					'vipul_logo_mark',
-					$page_id,
 					array(
-						'size' => 'raghushree-split',
-						'alt'  => 'VIPUL Pipes official brand logo and bilingual lockup',
+						'size'  => 'full',
+						'sizes' => '(min-width: 768px) 420px, 80vw',
+						'alt'   => 'VIPUL Pipes official brand logo and bilingual lockup',
 					)
-				); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				);
 				?>
 			</div>
 		</div>

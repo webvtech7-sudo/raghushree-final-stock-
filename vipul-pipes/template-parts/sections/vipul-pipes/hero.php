@@ -48,16 +48,16 @@ $whatsapp_url = raghushree_get_whatsapp_url( 'Hello Raghushree Team, I would lik
 			<div class="vipul-hero__media-wrap">
 				<figure class="vipul-hero__media">
 					<?php
-					echo raghushree_render_image(
+					raghushree_render_image(
 						'vipul_hero',
-						$page_id,
 						array(
-							'size'          => 'raghushree-hero',
-							'loading'       => 'eager',
-							'fetchpriority' => 'high',
-							'alt'           => 'Agricultural field irrigation representing VIPUL Pipes farm water delivery solutions',
+							'post_id'  => $page_id,
+							'size'     => 'raghushree-hero',
+							'sizes'    => '(min-width: 1024px) 58vw, 100vw',
+							'priority' => true,
+							'alt'      => 'Agricultural field irrigation representing VIPUL Pipes farm water delivery solutions',
 						)
-					); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					);
 					?>
 				</figure>
 			</div>

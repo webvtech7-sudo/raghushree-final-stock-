@@ -63,11 +63,11 @@ function raghushree_get_product_data( $post_id ) {
 	$forms_terms  = get_the_terms( $post_id, 'material_form' );
 	$apps_terms   = get_the_terms( $post_id, 'manufacturing_application' );
 
-	$primary_cat  = ( is_array( $categories ) && ! empty( $categories ) ) ? $categories[0]->name : 'Polymer Raw Material';
+	$primary_cat  = ( is_array( $categories ) && ! empty( $categories ) ) ? $categories[0]->name : 'Pipes & Hoses';
 	$polymer_code = get_post_meta( $post_id, '_raghushree_polymer_code', true );
 	$image_slot   = get_post_meta( $post_id, '_raghushree_image_slot', true );
-	if ( empty( $image_slot ) ) {
-		$image_slot = 'polymer_hdpe';
+	if ( empty( $image_slot ) || 0 === strpos( (string) $image_slot, 'polymer_' ) ) {
+		$image_slot = 'vipul_prod_garden';
 	}
 
 	$short_desc = get_post_meta( $post_id, '_raghushree_short_desc', true );

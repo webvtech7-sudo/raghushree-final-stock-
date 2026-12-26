@@ -20,7 +20,7 @@ foreach ( $products as $item ) {
 	if ( ! isset( $products_by_cat[ $slug ] ) ) {
 		$products_by_cat[ $slug ] = array();
 	}
-	$products_by_cat[ $slug ][] = $item['title'];
+	$products_by_cat[ $slug ][] = $item;
 }
 
 $selector_options = array(
@@ -97,7 +97,15 @@ $selector_options = array(
 			<div class="vipul-selector__results">
 				<?php foreach ( $selector_options as $idx => $opt ) : ?>
 					<?php
-					$matched_names = isset( $products_by_cat[ $opt['key'] ] ) ? $products_by_cat[ $opt['key'] ] : array();
+					$matched_items = isset( $products_by_cat[ $opt['key'] ] ) ? $products_by_cat[ $opt['key'] ] : array();
+					$matched_names = array();
+					$photo_post_id = 0;
+					foreach ( $matched_items as $matched ) {
+						$matched_names[] = $matched['title'];
+						if ( 0 === $photo_post_id && ! empty( $matched['has_real_image'] ) && (int) $matched['id'] > 0 ) {
+							$photo_post_id = (int) $matched['id'];
+						}
+					}
 					$wa_rec_url    = raghushree_get_whatsapp_url(
 						sprintf( 'Hello Raghushree Team, I need guidance for %s (%s). Please suggest the right pipe size and details.', $opt['recommended'], $opt['en_question'] )
 					);
@@ -109,14 +117,15 @@ $selector_options = array(
 					>
 						<div class="vipul-rec-card__media">
 							<?php
-							echo raghushree_render_image(
+							raghushree_render_image(
 								$opt['slot'],
-								$page_id,
 								array(
-									'size' => 'full',
-									'alt'  => $opt['recommended'],
+									'post_id' => $photo_post_id,
+									'size'    => 'large',
+									'sizes'   => '(min-width: 840px) 270px, 240px',
+									'alt'     => $opt['recommended'],
 								)
-							); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+							);
 							?>
 						</div>
 						<div class="vipul-rec-card__body">
