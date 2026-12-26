@@ -78,9 +78,37 @@ function raghushree_seed_initial_content( $force = false ) {
 	}
 
 	update_option( 'vipul_pipes_seeded_v1', 1 );
+	raghushree_seed_pipe_catalog();
 	flush_rewrite_rules();
 }
 add_action( 'after_switch_theme', 'raghushree_seed_initial_content' );
+
+/**
+ * Create the VIPUL pipe catalog automatically, once, when the site has no products at all
+ * (fresh install). Sites that already have products are left to the admin screen
+ * (Products → New Catalog Setup), which is the same idempotent installer.
+ *
+ * @param bool $force Install even if the flag is set or products exist (admin button).
+ * @return array{ok: bool, created: int, linked: int, terms: int}|null
+ */
+function raghushree_seed_pipe_catalog( $force = false ) {
+	if ( ! function_exists( 'raghushree_install_catalog_items' ) ) {
+		return null;
+	}
+	if ( ! $force && get_option( 'vipul_pipes_catalog_seeded_v1' ) ) {
+		return null;
+	}
+	if ( ! post_type_exists( 'products' ) && function_exists( 'raghushree_register_content_types' ) ) {
+		raghushree_register_content_types();
+	}
+	$result = null;
+	if ( $force || 0 === raghushree_count_products() ) {
+		$result = raghushree_install_catalog_items();
+	}
+	update_option( 'vipul_pipes_catalog_seeded_v1', 1 );
+
+	return $result;
+}
 
 /**
  * Ensure initial seeding runs once even if the theme is activated via WP-CLI or DB config.
@@ -90,6 +118,9 @@ add_action( 'after_switch_theme', 'raghushree_seed_initial_content' );
 function raghushree_maybe_seed_on_init() {
 	if ( ! get_option( 'vipul_pipes_seeded_v1' ) ) {
 		raghushree_seed_initial_content( false );
+	} elseif ( ! get_option( 'vipul_pipes_catalog_seeded_v1' ) ) {
+		// Theme was activated before the catalog auto-seed existed: run it once now.
+		raghushree_seed_pipe_catalog();
 	}
 }
 add_action( 'init', 'raghushree_maybe_seed_on_init', 30 );
@@ -149,6 +180,10 @@ function raghushree_render_setup_admin_page() {
 		<?php if ( $synced ) : ?>
 			<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Core pages and rewrite rules synchronized.', 'raghushree' ); ?></p></div>
 		<?php endif; ?>
+		<?php if ( isset( $_GET['catalog_result'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>
+			<?php $catalog_ok = 'success' === sanitize_key( wp_unslash( $_GET['catalog_result'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>
+			<div class="notice <?php echo $catalog_ok ? 'notice-success' : 'notice-error'; ?> is-dismissible"><p><?php echo esc_html( $catalog_ok ? sprintf( __( 'VIPUL pipe catalog installed (%d new products).', 'raghushree' ), isset( $_GET['catalog_created'] ) ? absint( $_GET['catalog_created'] ) : 0 ) : __( 'Some catalog items could not be created. Existing products were not changed; please try again.', 'raghushree' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?></p></div>
+		<?php endif; ?>
 
 		<div class="card" style="max-width:820px;margin-top:16px;">
 			<h2><?php esc_html_e( '1. Company & contact details', 'raghushree' ); ?></h2>
@@ -160,8 +195,17 @@ function raghushree_render_setup_admin_page() {
 
 		<div class="card" style="max-width:820px;margin-top:16px;">
 			<h2><?php esc_html_e( '2. Pipe catalog', 'raghushree' ); ?></h2>
-			<p><?php esc_html_e( 'Creates the four pipe categories (PVC Tubing, PVC Suction Pipes, Lay Flat Pipes, Industrial Hoses) and their products once. Existing products are never duplicated. Then add a Featured Image, pack sizes and prices in Product Master for each product.', 'raghushree' ); ?></p>
-			<p><a class="button button-primary" href="<?php echo esc_url( $catalog_url ); ?>"><?php esc_html_e( 'Open New Catalog Setup', 'raghushree' ); ?></a></p>
+			<?php $product_total = function_exists( 'raghushree_count_products' ) ? raghushree_count_products() : 0; ?>
+			<p><strong><?php echo esc_html( sprintf( _n( '%d product on this site.', '%d products on this site.', $product_total, 'raghushree' ), $product_total ) ); ?></strong>
+			<?php if ( 0 === $product_total ) : ?>
+				<?php esc_html_e( 'The pipe catalog is created automatically on activation; if it is still empty, install it with the button below.', 'raghushree' ); ?>
+			<?php endif; ?></p>
+			<p><?php esc_html_e( 'Creates the four pipe categories (PVC Tubing, PVC Suction Pipes, Lay Flat Pipes, Industrial Hoses) and their 11 products. Safe to repeat: existing products are never duplicated, changed or hidden. Then add a Featured Image, pack sizes and prices in Product Master for each product.', 'raghushree' ); ?></p>
+			<p>
+				<?php if ( function_exists( 'raghushree_catalog_install_form' ) ) { raghushree_catalog_install_form( 0 === $product_total ? __( 'Install VIPUL pipe catalog now', 'raghushree' ) : __( 'Install / repair pipe catalog', 'raghushree' ), admin_url( 'themes.php?page=raghushree-setup' ) ); } ?>
+				<a class="button" href="<?php echo esc_url( admin_url( 'edit.php?post_type=products' ) ); ?>"><?php esc_html_e( 'Open All Products', 'raghushree' ); ?></a>
+				<a class="button" href="<?php echo esc_url( $catalog_url ); ?>"><?php esc_html_e( 'Catalog Setup screen', 'raghushree' ); ?></a>
+			</p>
 		</div>
 
 		<div class="card" style="max-width:820px;margin-top:16px;">

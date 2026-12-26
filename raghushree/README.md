@@ -33,7 +33,7 @@ Custom WordPress theme built specifically for **Raghushree (`Raghushree Plast Pr
 **VIPUL Pipes site (new domain)**
 
 1. Upload `vipul-pipes/` as the theme and the same plugin ZIPs (`plugin/` folder) — activate Payments & Orders, Zoho Books, Zoho Stock, Account.
-2. **Appearance → VIPUL Pipes Setup** → follow the 4 cards: Customizer company details, **New Catalog Setup** (creates only the four pipe categories), **Payment & Shipping Setup** (Razorpay + Shiprocket + pickup PIN, ₹/kg flat rate if used), images.
+2. **Appearance → VIPUL Pipes Setup** → follow the 4 cards: Customizer company details, pipe catalog (the four pipe categories + 11 products are created automatically on activation; one-click install/repair button if the site shows 0 products), **Payment & Shipping Setup** (Razorpay + Shiprocket + pickup PIN, ₹/kg flat rate if used), images.
 3. **Appearance → Customize → VIPUL Pipes Company & Contact → "Raghushree Plast website URL"** adds the "Raghushree Plast" cross-link in the header, mobile menu, footer and About page.
 4. Test in incognito: product → quantity → PIN → **Check** → total → **Buy now** → Razorpay test payment → confirmation page → order in **Products → Payment Orders** and Zoho.
 

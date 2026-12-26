@@ -38,6 +38,8 @@ $GLOBALS['fake_products'] = array();
 $GLOBALS['fake_terms']  = array();
 $GLOBALS['fake_thumbs'] = array();
 $GLOBALS['fake_term_list'] = array();
+$GLOBALS['fake_term_registry'] = array();
+$GLOBALS['fake_meta'] = array();
 
 function __( $t, $d = null ) { return $t; }
 function _e( $t, $d = null ) { echo $t; }
@@ -138,9 +140,9 @@ function set_transient( ...$a ) { return true; }
 function delete_transient( $k ) { return true; }
 function wp_cache_get( ...$a ) { return false; }
 function wp_cache_set( ...$a ) { return true; }
-function get_post_meta( $id, $k = '', $single = false ) { return $single ? '' : array(); }
-function update_post_meta( ...$a ) { return true; }
-function delete_post_meta( ...$a ) { return true; }
+function get_post_meta( $id, $k = '', $single = false ) { $v = isset( $GLOBALS['fake_meta'][ (int) $id ][ $k ] ) ? $GLOBALS['fake_meta'][ (int) $id ][ $k ] : null; if ( $single ) { return null === $v ? '' : $v; } return null === $v ? array() : array( $v ); }
+function update_post_meta( $id, $k, $v ) { $GLOBALS['fake_meta'][ (int) $id ][ $k ] = $v; return true; }
+function delete_post_meta( $id, $k ) { unset( $GLOBALS['fake_meta'][ (int) $id ][ $k ] ); return true; }
 function get_post_thumbnail_id( $id = 0 ) { return isset( $GLOBALS['fake_thumbs'][ (int) $id ] ) ? (int) $GLOBALS['fake_thumbs'][ (int) $id ] : 0; }
 function has_post_thumbnail( $id = 0 ) { return get_post_thumbnail_id( $id ) > 0; }
 function get_the_post_thumbnail_url( $id = 0, $s = '' ) { return has_post_thumbnail( $id ) ? 'https://vipul.example.test/thumb-' . (int) $id . '.jpg' : ''; }
@@ -148,10 +150,23 @@ function wp_get_attachment_image( $id, $size = '', $icon = false, $attr = array(
 function wp_get_attachment_image_url( $id, $size = '' ) { return ''; }
 function wp_get_attachment_image_src( $id, $size = '' ) { return false; }
 function wp_oembed_get( $url ) { return ''; }
-function is_wp_error( $v ) { return false; }
+function is_wp_error( $v ) { return $v instanceof WP_Error; }
 function get_page_by_path( $slug, $o = OBJECT, $t = 'page' ) { return null; }
 function get_pages( $a = array() ) { return array(); }
-function get_posts( $a = array() ) { return array(); }
+function get_posts( $a = array() ) {
+	$out = array();
+	foreach ( $GLOBALS['fake_posts'] as $id => $p ) {
+		if ( isset( $a['post_type'] ) && $p->post_type !== $a['post_type'] ) { continue; }
+		if ( isset( $a['meta_key'] ) && get_post_meta( $id, $a['meta_key'], true ) !== ( isset( $a['meta_value'] ) ? $a['meta_value'] : get_post_meta( $id, $a['meta_key'], true ) ) ) { continue; }
+		if ( isset( $a['meta_key'] ) && '' === get_post_meta( $id, $a['meta_key'], true ) ) { continue; }
+		$out[] = ( isset( $a['fields'] ) && 'ids' === $a['fields'] ) ? $id : $p;
+		if ( isset( $a['posts_per_page'] ) && (int) $a['posts_per_page'] > 0 && count( $out ) >= (int) $a['posts_per_page'] ) { break; }
+	}
+	return $out;
+}
+function wp_count_posts( $type = 'post' ) { $n = 0; foreach ( $GLOBALS['fake_posts'] as $p ) { if ( $p->post_type === $type ) { $n++; } } return (object) array( 'publish' => $n, 'draft' => 0, 'trash' => 0 ); }
+function wp_insert_term( $name, $tax, $args = array() ) { $slug = isset( $args['slug'] ) ? $args['slug'] : sanitize_title( $name ); if ( isset( $GLOBALS['fake_term_registry'][ $slug ] ) ) { return new WP_Error( 'term_exists', 'exists' ); } $t = new WP_Term(); $t->term_id = 100 + count( $GLOBALS['fake_term_registry'] ); $t->slug = $slug; $t->name = $name; $t->taxonomy = $tax; $GLOBALS['fake_term_registry'][ $slug ] = $t; $GLOBALS['fake_term_list'][] = $t; return array( 'term_id' => $t->term_id, 'term_taxonomy_id' => $t->term_id ); }
+function wp_set_object_terms( $id, $term_ids, $tax, $append = false ) { $set = $append && ! empty( $GLOBALS['fake_terms'][ (int) $id ] ) ? $GLOBALS['fake_terms'][ (int) $id ] : array(); foreach ( (array) $term_ids as $tid ) { foreach ( $GLOBALS['fake_term_registry'] as $t ) { if ( (int) $t->term_id === (int) $tid ) { $set[] = $t; $t->count++; } } } $GLOBALS['fake_terms'][ (int) $id ] = $set; return (array) $term_ids; }
 function get_post( $id = 0 ) { $id = $id instanceof WP_Post ? $id->ID : (int) $id; return isset( $GLOBALS['fake_posts'][ $id ] ) ? $GLOBALS['fake_posts'][ $id ] : null; }
 function get_permalink( $id = 0 ) { return 'https://vipul.example.test/?p=' . (int) $id; }
 function has_excerpt( $id = 0 ) { $p = get_post( $id ); return $p && '' !== $p->post_excerpt; }
@@ -165,13 +180,13 @@ function get_post_type_archive_link( $t ) { return 'https://vipul.example.test/p
 function get_post_type( $id = 0 ) { return 'page'; }
 function post_type_exists( $t ) { return true; }
 function taxonomy_exists( $t ) { return true; }
-function get_term_by( ...$a ) { return false; }
+function get_term_by( $field, $value, $tax = '' ) { if ( 'slug' === $field && isset( $GLOBALS['fake_term_registry'][ $value ] ) ) { return $GLOBALS['fake_term_registry'][ $value ]; } return false; }
 function get_terms( $a = array() ) { return isset( $GLOBALS['fake_term_list'] ) ? $GLOBALS['fake_term_list'] : array(); }
 function get_the_terms( $id, $tax ) { return ( 'polymer_category' === $tax && ! empty( $GLOBALS['fake_terms'][ (int) $id ] ) ) ? $GLOBALS['fake_terms'][ (int) $id ] : false; }
 function get_term_link( $t ) { return 'https://vipul.example.test/term/'; }
 function get_page_template_slug( $id = 0 ) { return ''; }
 function wp_is_post_revision( $id ) { return false; }
-function wp_insert_post( ...$a ) { return 0; }
+function wp_insert_post( $args, $wp_error = false ) { static $next = 7000; $id = ++$next; $p = new WP_Post(); $p->ID = $id; $p->post_title = isset( $args['post_title'] ) ? $args['post_title'] : ''; $p->post_type = isset( $args['post_type'] ) ? $args['post_type'] : 'post'; $p->post_name = sanitize_title( $p->post_title ); $GLOBALS['fake_posts'][ $id ] = $p; if ( 'products' === $p->post_type ) { $GLOBALS['fake_products'][] = $id; } return $id; }
 function wp_mail( ...$a ) { return true; }
 function wp_remote_get( ...$a ) { return array(); }
 function wp_remote_post( ...$a ) { return array(); }
@@ -204,6 +219,11 @@ function get_template_part( $slug, $name = null, $args = array() ) {
 	require $file;
 }
 
+class WP_Error {
+	public $code; public $message;
+	public function __construct( $code = '', $message = '' ) { $this->code = $code; $this->message = $message; }
+	public function get_error_message() { return $this->message; }
+}
 class WP_Post {
 	public $ID = 0;
 	public $post_name = '';
@@ -275,6 +295,12 @@ class WP_Customize_Color_Control extends WP_Customize_Media_Control {}
 function check( $condition, $message ) {
 	if ( ! $condition ) {
 		throw new Exception( 'FAILED: ' . $message );
+	}
+}
+
+function reset_fake_content() {
+	foreach ( array( 'fake_posts', 'fake_products', 'fake_terms', 'fake_thumbs', 'fake_term_list', 'fake_term_registry', 'fake_meta' ) as $k ) {
+		$GLOBALS[ $k ] = array();
 	}
 }
 
@@ -417,10 +443,38 @@ foreach ( array( 'Find a VIPUL Pipes Dealer', 'Dealer / Distribution Enquiry', '
 }
 check( false === stripos( $contact, 'polymer ' ) && false === stripos( $contact, 'Polymer' ), 'contact form has no polymer copy' );
 
-// 8. Seeder: pages only, front page assignment, no polymer records.
+// 8. Seeder: core pages + the pipe catalog on a fresh site (no polymer records).
+reset_fake_content();
 raghushree_seed_initial_content( true );
 check( 1 === (int) get_option( 'vipul_pipes_seeded_v1' ), 'seeder marks its own option' );
 check( ! function_exists( 'raghushree_get_core_polymer_seed_definitions' ), 'no polymer seed definitions' );
+check( 1 === (int) get_option( 'vipul_pipes_catalog_seeded_v1' ), 'seeder marks the catalog as seeded' );
+check( 11 === raghushree_count_products(), 'fresh site gets the 11 pipe products automatically (got ' . raghushree_count_products() . ')' );
+check( 4 === count( $GLOBALS['fake_term_registry'] ) && isset( $GLOBALS['fake_term_registry']['pvc-tubing'], $GLOBALS['fake_term_registry']['industrial-hoses'] ), 'the four pipe categories are created' );
+$seeded_titles = array();
+foreach ( $GLOBALS['fake_products'] as $pid ) {
+	$seeded_titles[] = $GLOBALS['fake_posts'][ $pid ]->post_title;
+	check( '' !== get_post_meta( $pid, '_raghushree_catalog_key', true ), "seeded product $pid carries its catalog key" );
+	check( ! empty( $GLOBALS['fake_terms'][ $pid ] ), "seeded product $pid is assigned to a pipe category" );
+	check( 0 === strpos( (string) get_post_meta( $pid, '_raghushree_image_slot', true ), 'vipul_prod_' ), "seeded product $pid has a pipe fallback image" );
+}
+check( in_array( 'Vipul PVC Flexible & Garden Pipes', $seeded_titles, true ) && in_array( 'Oil Hoses', $seeded_titles, true ), 'seeded titles come from the verified catalog definitions' );
+$again = raghushree_install_catalog_items();
+check( $again['ok'] && 0 === $again['created'] && 11 === $again['linked'] && 11 === raghushree_count_products(), 'installer is idempotent (no duplicates on repeat)' );
+$seeded = raghushree_get_vipul_products( true );
+check( 11 === count( $seeded ) && ! empty( $seeded[0]['is_catalog_post'] ), 'home product fetch returns the seeded catalog' );
+check( 'Vipul PVC Flexible & Garden Pipes' === $seeded[0]['title'], 'VIPUL flagship product is first' );
+$html = render( 'front-page.php', array( 'front' => true ) );
+check( 11 === substr_count( $html, 'data-vipul-product-card' ), 'home grid shows all 11 seeded products' );
+
+// Sites that already have products are never auto-seeded; the flag is still recorded.
+reset_fake_content();
+delete_option( 'vipul_pipes_catalog_seeded_v1' );
+wp_insert_post( array( 'post_type' => 'products', 'post_status' => 'publish', 'post_title' => 'Hand-made product' ) );
+check( null === raghushree_seed_pipe_catalog() && 1 === raghushree_count_products() && 1 === (int) get_option( 'vipul_pipes_catalog_seeded_v1' ), 'existing catalog is left alone by the auto-seed' );
+check( null === raghushree_seed_pipe_catalog(), 'auto-seed does not run twice' );
+$forced = raghushree_seed_pipe_catalog( true );
+check( is_array( $forced ) && 11 === $forced['created'] && 12 === raghushree_count_products(), 'forced install adds the catalog next to hand-made products' );
 
 // 9. Image helper: the legacy ( $slot, $post_id, $args ) call style must honour the Featured Image, size and alt.
 $GLOBALS['fake_thumbs'][501] = 9001;
@@ -452,9 +506,11 @@ $mk_term = function ( $id, $slug, $name, $count ) {
 	$t->count = $count;
 	return $t;
 };
+reset_fake_content();
 $term_tubing  = $mk_term( 11, 'pvc-tubing', 'PVC Tubing', 1 );
 $term_custom  = $mk_term( 12, 'garden-fittings', 'Garden Fittings', 1 );
 $GLOBALS['fake_term_list'] = array( $term_custom, $term_tubing );
+$GLOBALS['fake_term_registry'] = array( 'pvc-tubing' => $term_tubing, 'garden-fittings' => $term_custom );
 foreach ( array( 601 => 'Vipul PVC Flexible & Garden Pipes', 602 => 'Brass Garden Connector', 603 => 'Farm Water Tank Hose' ) as $pid => $title ) {
 	$post = new WP_Post();
 	$post->ID = $pid;
