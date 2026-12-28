@@ -47,7 +47,6 @@ function raghushree_fetch_shipping_quote( $product_id, $option, $destination ) {
 	foreach ( raghushree_master_shipping_fields() as $field => $label ) {
 		if ( ! isset( $pack[ $field ] ) || ! is_numeric( $pack[ $field ] ) || (float) $pack[ $field ] <= 0 || (float) $pack[ $field ] > 99999 ) { return new WP_Error( 'package', __( 'Shipping details are not yet configured for this option. Please contact us.', 'raghushree' ) ); }
 	}
-	if ( ( $pack['product_type'] ?? 'polymer' ) === 'pipe' && (float) $pack['weight_kg'] > 30 ) { return new WP_Error( 'weight_limit', __( 'Orders over 30 kg require a custom quote. Please contact us.', 'raghushree' ) ); }
 	$settings = get_option( 'raghushree_payment_settings', array() );
 	if ( ! is_array( $settings ) || empty( $settings['shiprocket_email'] ) || empty( $settings['shiprocket_password'] ) ) { return new WP_Error( 'config', __( 'Shipping quotes are not configured. Please contact us.', 'raghushree' ) ); }
 	$pickup = isset( $settings['pickup_pincode'] ) ? $settings['pickup_pincode'] : '208001';

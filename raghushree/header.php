@@ -177,7 +177,7 @@ $is_contact_active  = is_page_template( 'page-templates/template-contact.php' ) 
 					</div>
 					<div class="mega-menu__categories">
 						<?php foreach ( $raghushree_catalog_categories as $slug => $category ) : ?>
-							<a class="mega-menu__item" href="<?php echo esc_url( raghushree_get_products_url( array( 'polymer_cat' => $slug ) ) ); ?>"><span class="mega-menu__item-title"><?php echo esc_html( $category['title'] ); ?></span><span class="mega-menu__item-desc"><?php echo esc_html( 'pipe' === $category['type'] ? __( 'Pipes & hoses', 'raghushree' ) : __( 'Polymer materials', 'raghushree' ) ); ?></span></a>
+							<a class="mega-menu__item" href="<?php echo esc_url( raghushree_get_products_url( array( 'polymer_cat' => $slug ) ) ); ?>"><span class="mega-menu__item-title"><?php echo esc_html( $category['title'] ); ?></span><span class="mega-menu__item-desc"><?php esc_html_e( 'Polymer materials', 'raghushree' ); ?></span></a>
 						<?php endforeach; ?>
 					</div>
 				</div>

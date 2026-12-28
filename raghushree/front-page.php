@@ -2,11 +2,11 @@
 /**
  * Homepage Template — Clean D2C/B2C layout.
  *
- * Section order: two-banner hero → 3 × 3 packet grid → product coverflow →
- * polymer & pipe category cards → business strengths → about preview →
+ * Section order: hero banner → 3 × 3 packet grid → product coverflow →
+ * polymer category cards → business strengths → about preview →
  * visual product story → FAQs → final CTA.
  *
- * The VIPUL Pipes spotlight and farmer guide moved to the separate VIPUL Pipes website.
+ * This site sells polymer raw materials only; it carries no pipe catalog.
  *
  * @package Raghushree
  */
@@ -33,7 +33,7 @@ get_header();
 		array( 'id' => 'home-product-showcase' )
 	);
 
-	// 4. Polymer & Pipe Categories — image-led cards after the showcase slider
+	// 4. Polymer Categories — image-led cards after the showcase slider
 	get_template_part(
 		'template-parts/components/category-grid',
 		null,

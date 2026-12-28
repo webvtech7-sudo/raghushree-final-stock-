@@ -1,5 +1,5 @@
 <?php
-/** Requested catalog definitions and non-destructive admin import. */
+/** Polymer catalog definitions (categories + listings) and the non-destructive admin import. Pipes are not part of this site. */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 function raghushree_catalog_definitions() {
 	return array(
@@ -8,19 +8,15 @@ function raghushree_catalog_definitions() {
 		'pp-granules' => array( 'title' => 'PP Granules', 'type' => 'polymer', 'products' => array( 'PP Granules' ) ),
 		'ldpe-granules' => array( 'title' => 'LDPE Granules', 'type' => 'polymer', 'products' => array( 'Mixed Color', 'LDPE Milky Granules', 'LDPE Natural Granules' ) ),
 		'hdpe-granules' => array( 'title' => 'HDPE Granules', 'type' => 'polymer', 'products' => array( 'HDPE PE-100 Granules', 'HDPE Blue Drum Granules' ) ),
-		'industrial-hoses' => array( 'title' => 'Industrial Hoses', 'type' => 'pipe', 'products' => array( 'Oil Hoses' ) ),
-		'pvc-suction-pipes' => array( 'title' => 'PVC Suction Pipes', 'type' => 'pipe', 'products' => array( 'PVC Flexible Suction Pipe', 'PVC Duct Pipe', 'Suction Hose PVC Pipe' ) ),
-		'pvc-tubing' => array( 'title' => 'PVC Tubing', 'type' => 'pipe', 'products' => array( 'Vipul PVC Flexible & Garden Pipes', 'Tiger PVC Flexible Garden Pipes', 'Raghusree Abir PVC Flexible and Garden Pipes', 'Bhavik PVC Flexible & Garden Pipes' ) ),
-		'lay-flat-pipes' => array( 'title' => 'Lay Flat Pipes', 'type' => 'pipe', 'products' => array( 'Lay Flat Tubes', 'Lay Flat Hoses', 'High Pressure Lay Flat Pipe' ) ),
 	);
 }
 function raghushree_catalog_admin_menu() { add_submenu_page( 'edit.php?post_type=products', 'New Catalog Setup', 'New Catalog Setup', 'manage_options', 'raghushree-catalog-setup', 'raghushree_catalog_admin_screen' ); }
 add_action( 'admin_menu', 'raghushree_catalog_admin_menu' );
 function raghushree_catalog_admin_screen() {
 	if ( ! current_user_can( 'manage_options' ) ) { return; }
-	?><div class="wrap"><h1>New Product Catalog</h1><p>Back up first. This creates the requested categories and product listings without deleting or changing existing products or orders. The new archive will show the new catalog after successful installation; old product URLs remain available. New products have no online prices or shipping dimensions until configured in Product Master.</p>
+	?><div class="wrap"><h1>Polymer Product Catalog</h1><p>Back up first. This creates the polymer categories (PVC Granules, PVC Resin, PP, LDPE, HDPE) and their product listings without deleting or changing existing products or orders. The new archive will show the new catalog after successful installation; old product URLs remain available. New products have no online prices or shipping dimensions until configured in Product Master.</p>
 	<?php if ( isset( $_GET['catalog_result'] ) ) : ?><div class="notice <?php echo 'success' === sanitize_key( wp_unslash( $_GET['catalog_result'] ) ) ? 'notice-success' : 'notice-error'; ?>"><p><?php echo 'success' === sanitize_key( wp_unslash( $_GET['catalog_result'] ) ) ? 'Catalog installed. Configure prices, GST, HSN, images and dimensions before selling.' : 'Some catalog items could not be created. Check the site and try again; existing products were not removed.'; ?></p></div><?php endif; ?>
-	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="raghushree_install_catalog"><?php wp_nonce_field( 'raghushree_install_catalog' ); ?><button class="button button-primary" type="submit">Install / repair requested catalog</button></form></div><?php
+	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="raghushree_install_catalog"><?php wp_nonce_field( 'raghushree_install_catalog' ); ?><button class="button button-primary" type="submit">Install / repair polymer catalog</button></form></div><?php
 }
 function raghushree_install_catalog() {
 	if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Permission denied.' ); }
@@ -43,7 +39,7 @@ function raghushree_install_catalog() {
 			$id = wp_insert_post( array( 'post_type' => 'products', 'post_status' => 'publish', 'post_title' => $title ), true );
 			if ( is_wp_error( $id ) || ! $id ) { $ok = false; continue; }
 			update_post_meta( $id, '_raghushree_catalog_key', $key );
-			update_post_meta( $id, '_raghushree_commerce', array( 'type' => $category['type'], 'gst_bps' => 1800, 'hsn' => '', 'packet_label' => '', 'packet_price_paise' => 0, 'packet_rows' => array() ) );
+			update_post_meta( $id, '_raghushree_commerce', array( 'type' => 'polymer', 'gst_bps' => 1800, 'hsn' => '' ) );
 			if ( is_wp_error( wp_set_object_terms( $id, array( $term_id ), 'polymer_category' ) ) ) { $ok = false; }
 		}
 	}

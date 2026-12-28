@@ -76,7 +76,7 @@ function raghushree_get_placeholder_groups() {
 function raghushree_get_placeholder_registry() {
 	$photos = array(
 		'facility' => 'https://images.unsplash.com/photo-1785900976288-31f0f42a7364',
-		'pipes' => 'https://images.unsplash.com/photo-1779718811629-92d973f0badb',
+		'pvc' => 'https://images.unsplash.com/photo-1779718811629-92d973f0badb',
 		'injection' => 'https://images.unsplash.com/photo-1730705788367-dbd288c40ee7',
 		'processing' => 'https://images.unsplash.com/photo-1777464375799-768774f30542',
 		'raffia' => 'https://images.unsplash.com/photo-1675176785803-bffbbb0cd2f4',
@@ -91,14 +91,6 @@ function raghushree_get_placeholder_registry() {
 	);
 
 	return array(
-		'home_hero_pipes' => array(
-			'group'     => 'home',
-			'base_url'  => $photos['pipes'],
-			'width'     => 1600,
-			'height'    => 1000,
-			'alt'       => 'Representative PVC irrigation and suction pipes laid out for farm water supply',
-			'label'     => 'Home · Banner 1 Image — Agriculture & Irrigation Pipes',
-		),
 		'home_hero' => array(
 			'group'       => 'home',
 			'local_file'  => 'assets/images/bg-cta-3.jpg',
@@ -106,7 +98,7 @@ function raghushree_get_placeholder_registry() {
 			'width'       => 1600,
 			'height'      => 1000,
 			'alt'         => 'Representative industrial thermoplastic polymer processing and raw material production facility',
-			'label'       => 'Home · Banner 2 Image — Polymer Raw Materials',
+			'label'       => 'Home · Hero Banner Image — Polymer Raw Materials',
 		),
 		'home_about' => array(
 			'group'     => 'home',
@@ -230,10 +222,10 @@ function raghushree_get_placeholder_registry() {
 		),
 		'home_cat_pvc' => array(
 			'group'     => 'home',
-			'base_url'  => $photos['pipes'],
+			'base_url'  => $photos['pvc'],
 			'width'     => 1000,
 			'height'    => 750,
-			'alt'       => 'Representative PVC irrigation, suction and garden pipes prepared for farm water supply',
+			'alt'       => 'Representative extruded PVC products made from PVC resin and compounds',
 			'label'     => 'Home · Category Card — PVC Granules',
 		),
 		'home_cat_pvc_resin' => array(
@@ -259,38 +251,6 @@ function raghushree_get_placeholder_registry() {
 			'height'    => 750,
 			'alt'       => 'Representative sorted polyolefin plastic feedstock prepared for recycling and reprocessing',
 			'label'     => 'Home · Category Card — Recycled & Reprocessed',
-		),
-		'home_cat_hoses' => array(
-			'group'     => 'home',
-			'base_url'  => $photos['extrusion'],
-			'width'     => 1000,
-			'height'    => 750,
-			'alt'       => 'Representative continuous industrial extrusion and profile forming rollers',
-			'label'     => 'Home · Category Card — Industrial Hoses',
-		),
-		'home_cat_suction_pipes' => array(
-			'group'     => 'home',
-			'base_url'  => $photos['processing'],
-			'width'     => 1000,
-			'height'    => 750,
-			'alt'       => 'Representative plastic processing machinery with hopper dryers and polymer raw material bags',
-			'label'     => 'Home · Category Card — PVC Suction Pipes',
-		),
-		'home_cat_tubing' => array(
-			'group'     => 'home',
-			'base_url'  => $photos['automation'],
-			'width'     => 1000,
-			'height'    => 750,
-			'alt'       => 'Representative automated industrial manufacturing and material forming production line',
-			'label'     => 'Home · Category Card — PVC Tubing',
-		),
-		'home_cat_lay_flat' => array(
-			'group'     => 'home',
-			'base_url'  => $photos['warehouse'],
-			'width'     => 1000,
-			'height'    => 750,
-			'alt'       => 'Representative industrial warehouse pallet racking and raw material logistics handling',
-			'label'     => 'Home · Category Card — Lay Flat Pipes',
 		),
 		'about_hero' => array(
 			'group'     => 'about',
@@ -406,10 +366,10 @@ function raghushree_get_placeholder_registry() {
 		),
 		'about_app_extrusion' => array(
 			'group'     => 'about',
-			'base_url'  => $photos['pipes'],
+			'base_url'  => $photos['pvc'],
 			'width'     => 1200,
 			'height'    => 900,
-			'alt'       => 'Representative PVC irrigation, suction and garden pipes prepared for farm water supply',
+			'alt'       => 'Representative extruded PVC products made from PVC resin and compounds',
 			'label'     => 'About · Application Card — Extrusion',
 		),
 		'about_app_film' => array(
@@ -486,10 +446,10 @@ function raghushree_get_placeholder_registry() {
 		),
 		'about_cat_pvc' => array(
 			'group'     => 'about',
-			'base_url'  => $photos['pipes'],
+			'base_url'  => $photos['pvc'],
 			'width'     => 1000,
 			'height'    => 750,
-			'alt'       => 'Representative PVC irrigation, suction and garden pipes prepared for farm water supply',
+			'alt'       => 'Representative extruded PVC products made from PVC resin and compounds',
 			'label'     => 'About · Category Card — PVC Granules',
 		),
 		'about_cat_pvc_resin' => array(
@@ -515,38 +475,6 @@ function raghushree_get_placeholder_registry() {
 			'height'    => 750,
 			'alt'       => 'Representative sorted polyolefin plastic feedstock prepared for recycling and reprocessing',
 			'label'     => 'About · Category Card — Recycled & Reprocessed',
-		),
-		'about_cat_hoses' => array(
-			'group'     => 'about',
-			'base_url'  => $photos['extrusion'],
-			'width'     => 1000,
-			'height'    => 750,
-			'alt'       => 'Representative continuous industrial extrusion and profile forming rollers',
-			'label'     => 'About · Category Card — Industrial Hoses',
-		),
-		'about_cat_suction_pipes' => array(
-			'group'     => 'about',
-			'base_url'  => $photos['processing'],
-			'width'     => 1000,
-			'height'    => 750,
-			'alt'       => 'Representative plastic processing machinery with hopper dryers and polymer raw material bags',
-			'label'     => 'About · Category Card — PVC Suction Pipes',
-		),
-		'about_cat_tubing' => array(
-			'group'     => 'about',
-			'base_url'  => $photos['automation'],
-			'width'     => 1000,
-			'height'    => 750,
-			'alt'       => 'Representative automated industrial manufacturing and material forming production line',
-			'label'     => 'About · Category Card — PVC Tubing',
-		),
-		'about_cat_lay_flat' => array(
-			'group'     => 'about',
-			'base_url'  => $photos['warehouse'],
-			'width'     => 1000,
-			'height'    => 750,
-			'alt'       => 'Representative industrial warehouse pallet racking and raw material logistics handling',
-			'label'     => 'About · Category Card — Lay Flat Pipes',
 		),
 		'contact_hero' => array(
 			'group'       => 'contact',
@@ -615,10 +543,10 @@ function raghushree_get_placeholder_registry() {
 		),
 		'polymer_pvc' => array(
 			'group'     => 'products',
-			'base_url'  => $photos['pipes'],
+			'base_url'  => $photos['pvc'],
 			'width'     => 1000,
 			'height'    => 1000,
-			'alt'       => 'Representative PVC irrigation, suction and garden pipes prepared for farm water supply',
+			'alt'       => 'Representative extruded PVC products made from PVC resin and compounds',
 			'label'     => 'Product Fallback — PVC',
 		),
 		'polymer_pet' => array(

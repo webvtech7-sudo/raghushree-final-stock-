@@ -186,7 +186,7 @@
   }
 }
 
-/* Section 1b: Two-Banner Rotation (12-second delay, arrows only, no dots) */
+/* Section 1b: Banner rotation — only active when the hero holds two or more banners (12-second delay, arrows only, no dots) */
 .home-hero__track {
   position: relative;
   display: block;

@@ -1,9 +1,10 @@
 /**
  * Raghushree — Homepage Banner Carousel
  *
- * Two stacked banners rotate every 12 seconds. Controls are the previous/next
- * arrow buttons only (no dots). The rotation pauses while the pointer or the
- * keyboard focus is inside the banner, restarts after a manual change, respects
+ * Stacked banners rotate every 12 seconds when the hero holds more than one
+ * (a single banner is left alone). Controls are the previous/next arrow buttons
+ * only (no dots). The rotation pauses while the pointer or the keyboard focus is
+ * inside the banner, restarts after a manual change, respects
  * prefers-reduced-motion, and leaves the first banner visible without JavaScript.
  */
 (function () {

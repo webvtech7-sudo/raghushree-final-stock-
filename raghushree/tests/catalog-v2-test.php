@@ -19,9 +19,11 @@ function invoke( $expected ) { try { raghushree_install_catalog(); throw new Exc
 $GLOBALS['allowed'] = false; invoke( 'denied' ); check( count( $GLOBALS['posts'] ) === 1, 'permission checked' );
 $GLOBALS['allowed'] = true; $GLOBALS['nonce'] = false; invoke( 'nonce' ); check( count( $GLOBALS['posts'] ) === 1, 'nonce checked' );
 $GLOBALS['nonce'] = true; invoke( 'redirect' );
-check( count( $GLOBALS['terms'] ) === 9 && count( $GLOBALS['posts'] ) === 23, 'requested catalog added' );
+check( count( $GLOBALS['terms'] ) === 5 && count( $GLOBALS['posts'] ) === 12, 'polymer catalog added (5 categories, 11 listings)' );
+foreach ( raghushree_catalog_definitions() as $slug => $definition ) { check( 'polymer' === $definition['type'] && ! preg_match( '/pipe|tubing|hose|lay-flat/', $slug ), "catalog definition $slug is a polymer category" ); }
+check( 'polymer' === $GLOBALS['meta'][2]['_raghushree_commerce']['type'] && ! isset( $GLOBALS['meta'][2]['_raghushree_commerce']['packet_rows'] ), 'new listings are polymer products without packet data' );
 check( $GLOBALS['posts'][1]['title'] === 'Old product' && $GLOBALS['posts'][1]['status'] === 'publish', 'old product retained' );
 check( $GLOBALS['options']['raghushree_catalog_v2'] === 1 && $GLOBALS['options']['raghushree_legacy_catalog_ids'] === array(1), 'old catalog preserved as an exclusion after success' );
 $GLOBALS['meta'][2]['custom'] = 'merchant data'; invoke( 'redirect' );
-check( count( $GLOBALS['posts'] ) === 23 && $GLOBALS['options']['raghushree_legacy_catalog_ids'] === array(1) && $GLOBALS['meta'][2]['custom'] === 'merchant data', 'repeat import does not duplicate or overwrite merchant data' );
+check( count( $GLOBALS['posts'] ) === 12 && $GLOBALS['options']['raghushree_legacy_catalog_ids'] === array(1) && $GLOBALS['meta'][2]['custom'] === 'merchant data', 'repeat import does not duplicate or overwrite merchant data' );
 echo "Catalog installer smoke tests passed.\n";

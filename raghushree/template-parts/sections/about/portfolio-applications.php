@@ -91,7 +91,7 @@ get_template_part(
 );
 ?>
 
-<!-- Polymer & Pipe Category Cards (image-led, after the showcase slider) -->
+<!-- Polymer Category Cards (image-led, after the showcase slider) -->
 <?php
 get_template_part(
 	'template-parts/components/category-grid',

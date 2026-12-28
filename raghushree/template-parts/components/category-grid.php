@@ -27,8 +27,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 $args        = ( isset( $args ) && is_array( $args ) ) ? $args : array();
 $section_id  = ! empty( $args['id'] ) ? sanitize_html_class( $args['id'] ) : 'polymer-categories';
 $eyebrow     = isset( $args['eyebrow'] ) ? (string) $args['eyebrow'] : __( 'Product Categories', 'raghushree' );
-$title       = isset( $args['title'] ) ? (string) $args['title'] : __( 'Browse Polymer & Pipe Categories', 'raghushree' );
-$description = isset( $args['description'] ) ? (string) $args['description'] : __( 'Open any category to see the granules, resins, pipes and hoses that sit inside it, with packet prices before GST.', 'raghushree' );
+$title       = isset( $args['title'] ) ? (string) $args['title'] : __( 'Browse Polymer Categories', 'raghushree' );
+$description = isset( $args['description'] ) ? (string) $args['description'] : __( 'Open any category to see the granules, resins and reprocessed grades that sit inside it, with pack prices before GST.', 'raghushree' );
 $surface     = isset( $args['surface'] ) ? (string) $args['surface'] : 'surface--white';
 $limit       = isset( $args['limit'] ) ? absint( $args['limit'] ) : 9;
 $limit       = $limit > 0 ? $limit : 9;
@@ -51,7 +51,7 @@ foreach ( $definitions as $slug => $definition ) {
 		'name'  => $term->name,
 		'url'   => $term_link,
 		'count' => (int) $term->count,
-		'slot'  => raghushree_category_image_slot( $slug, isset( $definition['type'] ) ? $definition['type'] : 'polymer', $page_scope ),
+		'slot'  => raghushree_category_image_slot( $slug, 'polymer', $page_scope ),
 	);
 }
 

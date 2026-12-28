@@ -60,7 +60,6 @@ function raghushree_shiprocket_diagnostic_message( $code, $status = 0, $reason =
 		'courier_http' => __( 'Shiprocket courier serviceability returned an HTTP error. Check the API user Courier access, PINs and package details; ask Shiprocket support if it persists.', 'raghushree' ),
 		'courier_response' => __( 'Shiprocket courier serviceability returned an unexpected response.', 'raghushree' ),
 		'no_rate' => __( 'No usable prepaid courier rate was returned. Check serviceability for these PINs and package.', 'raghushree' ),
-		'weight_limit' => __( 'The selected packet quantity exceeds 30 kg. Contact us for a custom quote.', 'raghushree' ),
 	);
 	$message = isset( $messages[ $code ] ) ? $messages[ $code ] : __( 'The test could not be completed. Check the saved configuration and try again.', 'raghushree' );
 	$reasons = array(
@@ -80,7 +79,7 @@ function raghushree_payment_settings_render() {
 	$settings = is_array( $settings ) ? $settings : array();
 	?>
 	<div class="wrap"><h1><?php esc_html_e( 'Payment & Shipping Setup', 'raghushree' ); ?></h1>
-	<?php if ( function_exists( 'raghushree_quote_only_flow' ) && raghushree_quote_only_flow() ) : ?><div class="notice notice-info"><p><strong><?php esc_html_e( 'Quote-only mode is active on this site.', 'raghushree' ); ?></strong> <?php esc_html_e( 'Product pages check live Zoho stock and the delivery form creates a Zoho quotation — no online payment is taken, so the Razorpay fields below are not used. Shiprocket credentials and the pickup PIN are still used for delivery estimates. Online payment runs on the VIPUL Pipes site only.', 'raghushree' ); ?></p></div><?php endif; ?>
+	<?php if ( function_exists( 'raghushree_quote_only_flow' ) && raghushree_quote_only_flow() ) : ?><div class="notice notice-info"><p><strong><?php esc_html_e( 'Quote-only mode is active on this site.', 'raghushree' ); ?></strong> <?php esc_html_e( 'Product pages check live Zoho stock and the delivery form creates a Zoho quotation — no online payment is taken, so the Razorpay fields below are not used. Shiprocket credentials and the pickup PIN are still used for delivery estimates.', 'raghushree' ); ?></p></div><?php endif; ?>
 	<?php if ( isset( $_GET['saved'] ) ) : ?><div class="notice notice-success"><p><?php esc_html_e( 'Settings saved.', 'raghushree' ); ?></p></div><?php endif; ?>
 	<?php
 	// Only display fixed messages; API responses and credentials are never displayed.
@@ -136,7 +135,7 @@ function raghushree_payment_settings_render() {
 		<div class="raghushree-courier-pickers" hidden><p><label for="sr-product-picker"><?php esc_html_e( 'Choose a product', 'raghushree' ); ?></label> <select id="sr-product-picker"><option value=""><?php esc_html_e( 'Select a product', 'raghushree' ); ?></option><?php foreach ( $diagnostic_products as $product ) : $packs = array_filter( raghushree_master_variations( $product->ID ), function ( $pack ) { return ! empty( $pack['enabled'] ); } ); $choices = array(); foreach ( $packs as $key => $pack ) { $choices[] = array( 'key' => $key, 'label' => $pack['label'] ); } ?><option value="<?php echo esc_attr( $product->ID ); ?>" data-packs="<?php echo esc_attr( wp_json_encode( $choices ) ); ?>"><?php echo esc_html( get_the_title( $product ) ); ?></option><?php endforeach; ?></select>
 		<label for="sr-pack-picker"><?php esc_html_e( 'Choose a pack', 'raghushree' ); ?></label> <select id="sr-pack-picker"><option value=""><?php esc_html_e( 'Select a product first', 'raghushree' ); ?></option></select></p><p class="description"><?php esc_html_e( 'The first 200 published products are listed. If yours is not listed, enter its ID and pack key below.', 'raghushree' ); ?></p></div>
 		<label for="sr-product-id"><?php esc_html_e( 'Product ID', 'raghushree' ); ?></label> <input id="sr-product-id" name="product_id" type="number" min="1" required>
-		<label for="sr-option"><?php esc_html_e( 'Pack', 'raghushree' ); ?></label> <input id="sr-option" name="option" type="text" placeholder="10kg or packet_1" required>
+		<label for="sr-option"><?php esc_html_e( 'Pack', 'raghushree' ); ?></label> <input id="sr-option" name="option" type="text" placeholder="10kg" required>
 		<label for="sr-destination"><?php esc_html_e( 'Delivery PIN', 'raghushree' ); ?></label> <input id="sr-destination" name="pincode" type="text" inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" required>
 		<?php submit_button( __( 'Test courier rate', 'raghushree' ), 'secondary', 'submit', false ); ?>
 	</form></div>

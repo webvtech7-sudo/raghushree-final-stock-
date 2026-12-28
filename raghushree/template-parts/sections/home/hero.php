@@ -1,14 +1,12 @@
 <?php
 /**
- * Homepage Section 1: Full-Width Hero Banner Carousel (Curved Industrial Split Layout).
+ * Homepage Section 1: Full-Width Hero Banner (Curved Industrial Split Layout).
  *
- * Two banners share the exact same layout and rotate every 12 seconds:
- * 01 — agriculture & irrigation pipes (Kisan-facing copy and photograph)
- * 02 — industrial polymer raw materials (existing homepage copy)
- *
- * Left/right arrow buttons only (no dots). The carousel pauses on hover and
- * keyboard focus, supports the arrow keys, respects prefers-reduced-motion and
- * degrades to the first banner when JavaScript is unavailable.
+ * One banner — industrial polymer raw materials. The markup is still a small
+ * carousel: add another entry to `$banners` and the left/right arrows appear
+ * and the banners rotate every 12 seconds (pause on hover and keyboard focus,
+ * arrow keys, prefers-reduced-motion respected, first banner shown without JS).
+ * With a single banner the arrows are not rendered and nothing rotates.
  *
  * @package Raghushree
  */
@@ -23,48 +21,13 @@ $whatsapp_url = raghushree_get_whatsapp_url( 'Hello Raghushree team, I would lik
 
 $banners = array(
 	array(
-		'eyebrow'  => __( 'Agriculture & Irrigation Pipes', 'raghushree' ),
-		'title'    => __( 'Pipes That Keep Farms Watered Through Every Season', 'raghushree' ),
-		'desc'     => __( 'PVC garden pipes, suction pipes, lay-flat tubes and HDPE lines for irrigation, borewell and water supply — supplied from Kanpur to farms, dealers and agriculture distributors across India.', 'raghushree' ),
-		'slot'     => 'home_hero_pipes',
-		'post_id'  => 0,
-		'alt'      => __( 'Representative irrigation pipes laid out for farm water supply', 'raghushree' ),
-		'priority' => true,
-		'buttons'  => array(
-			array(
-				'label'   => __( 'Explore Pipe Range', 'raghushree' ),
-				'url'     => function_exists( 'raghushree_pipes_link' ) ? raghushree_pipes_link( raghushree_get_products_url( array( 'polymer_cat' => 'pvc-tubing' ) ) ) : raghushree_get_products_url( array( 'polymer_cat' => 'pvc-tubing' ) ),
-				'variant' => 'primary',
-				'icon'    => 'arrow-right',
-			),
-			array(
-				'label'   => __( 'Get a Pipe Quote', 'raghushree' ),
-				'url'     => raghushree_get_enquiry_url(
-					array(
-						'material'     => 'PVC & HDPE Irrigation Pipes',
-						'enquiry_type' => 'Request a Quotation',
-					)
-				),
-				'variant' => 'dark',
-			),
-		),
-		'tags'     => array(
-			__( 'PVC Garden Pipes', 'raghushree' ),
-			__( 'PVC Suction Pipes', 'raghushree' ),
-			__( 'Lay Flat Pipes', 'raghushree' ),
-			__( 'Hose Pipes', 'raghushree' ),
-			__( 'HDPE Pipes', 'raghushree' ),
-			__( 'Farm Irrigation', 'raghushree' ),
-		),
-	),
-	array(
 		'eyebrow'  => __( 'Manufacturer, Exporter & Supplier of Plastic Raw Materials', 'raghushree' ),
 		'title'    => __( 'Dependable Polymer Raw Materials for Industrial Manufacturing', 'raghushree' ),
 		'desc'     => __( 'Raghushree supplies Polypropylene (PP), HDPE, LDPE, LLDPE, PVC, PET, and recycled & reprocessed polymer grades, supporting manufacturers, contract moulders, packaging converters.', 'raghushree' ),
 		'slot'     => 'home_hero',
 		'post_id'  => $front_id,
 		'alt'      => '',
-		'priority' => false,
+		'priority' => true,
 		'buttons'  => array(
 			array(
 				'label'   => __( 'Explore Products', 'raghushree' ),
@@ -96,8 +59,8 @@ $banner_total = count( $banners );
 	class="section section--hero home-hero"
 	id="home-hero"
 	data-home-hero
-	aria-roledescription="<?php esc_attr_e( 'carousel', 'raghushree' ); ?>"
-	aria-label="<?php esc_attr_e( 'Raghushree homepage banners', 'raghushree' ); ?>"
+	<?php if ( $banner_total > 1 ) : ?>aria-roledescription="<?php esc_attr_e( 'carousel', 'raghushree' ); ?>"<?php endif; ?>
+	aria-label="<?php esc_attr_e( 'Raghushree homepage banner', 'raghushree' ); ?>"
 >
 	<div class="home-hero__track" data-home-hero-track>
 		<?php foreach ( $banners as $index => $banner ) : ?>
@@ -112,11 +75,13 @@ $banner_total = count( $banners );
 				class="home-banner<?php echo $is_active ? ' is-active' : ''; ?>"
 				data-home-hero-slide
 				data-index="<?php echo esc_attr( (string) $index ); ?>"
+				<?php if ( $banner_total > 1 ) : ?>
 				role="group"
 				aria-roledescription="<?php esc_attr_e( 'slide', 'raghushree' ); ?>"
 				aria-label="<?php echo esc_attr( sprintf( /* translators: 1: slide number, 2: total banners, 3: banner heading. */ __( '%1$d of %2$d: %3$s', 'raghushree' ), $index + 1, $banner_total, $banner['title'] ) ); ?>"
 				aria-hidden="<?php echo $is_active ? 'false' : 'true'; ?>"
 				<?php echo $is_active ? '' : ' inert'; ?>
+				<?php endif; ?>
 			>
 				<!-- 1. Left / Top Content Aligned to Global Container -->
 				<div class="container home-banner__inner">
@@ -212,7 +177,8 @@ $banner_total = count( $banners );
 		<?php endforeach; ?>
 	</div>
 
-	<!-- Arrow controls only — no dots, as requested -->
+	<?php if ( $banner_total > 1 ) : ?>
+	<!-- Arrow controls only — no dots. Rendered only when there is more than one banner. -->
 	<div class="home-hero__controls">
 		<button type="button" class="home-hero__arrow" data-home-hero-prev aria-label="<?php esc_attr_e( 'Previous banner', 'raghushree' ); ?>">
 			<?php echo raghushree_icon( 'chevron-left' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
@@ -221,4 +187,5 @@ $banner_total = count( $banners );
 			<?php echo raghushree_icon( 'chevron-right' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 		</button>
 	</div>
+	<?php endif; ?>
 </section>

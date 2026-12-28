@@ -208,8 +208,11 @@ foreach ( $catalog as $slug => $definition ) {
 	$seen[] = $home_key;
 }
 check( isset( $registry[ raghushree_category_image_slot( 'custom-lldpe-compound', 'polymer', 'about' ) ] ), 'unknown polymer slug falls back to a real slot' );
-check( 'home_cat_hoses' === raghushree_category_image_slot( 'brand-new-hose', 'pipe', 'home' ), 'unknown hose slug maps to the page hose card' );
-check( 'about_cat_tubing' === raghushree_category_image_slot( 'garden-water-line', 'pipe', 'about' ), 'unknown pipe slug falls back to the page tubing card' );
+check( 'home_cat_pvc' === raghushree_category_image_slot( 'pvc-compound-new', 'polymer', 'home' ), 'unknown PVC slug maps to the page PVC card' );
+check( 'about_cat_pp' === raghushree_category_image_slot( 'garden-water-line', 'pipe', 'about' ), 'legacy pipe type is ignored: unknown slug falls back to the page PP card' );
+foreach ( array_keys( $registry ) as $slot_key ) {
+	check( ! preg_match( '/pipe|tubing|hose|suction|lay_flat/', $slot_key ), "no pipe image slot remains in the registry ($slot_key)" );
+}
 check( isset( $registry[ raghushree_category_image_slot( 'unknown', 'polymer', 'about' ) ] ), 'fallback slot always exists' );
 
 // 4. Customizer wiring: one section per page group, one control per visible slot.
@@ -281,16 +284,18 @@ $about_apps = rendered_slots( 'flip-cards-section.php', array( 'id' => 'about-ap
 check( array( 'home_app_injection', 'home_app_blow', 'home_app_extrusion', 'home_app_film' ) === $home_apps, 'home flip cards use home application slots' );
 check( array( 'about_app_injection', 'about_app_blow', 'about_app_extrusion', 'about_app_film' ) === $about_apps, 'about flip cards use about application slots' );
 
-// Category terms: the nine requested catalog categories, three products each.
+// Category terms: the five polymer catalog categories, three products each.
 $GLOBALS['terms'] = array();
 foreach ( $catalog as $slug => $definition ) {
 	$GLOBALS['terms'][ $slug ] = new WP_Term( $slug, $definition['title'], 3 );
 }
+$expected_cards = count( $catalog );
+check( 5 === $expected_cards, 'the catalog holds the five polymer categories only, got ' . $expected_cards );
 
 $home_cards  = rendered_slots( 'category-grid.php', array( 'id' => 'home-cards', 'page' => 'home' ) );
 $about_cards = rendered_slots( 'category-grid.php', array( 'id' => 'about-cards', 'page' => 'about' ) );
-check( 9 === count( $home_cards ), 'home renders nine category cards, got ' . count( $home_cards ) );
-check( 9 === count( $about_cards ), 'about renders nine category cards, got ' . count( $about_cards ) );
+check( $expected_cards === count( $home_cards ), 'home renders one card per polymer category, got ' . count( $home_cards ) );
+check( $expected_cards === count( $about_cards ), 'about renders one card per polymer category, got ' . count( $about_cards ) );
 check( array() === array_intersect( $home_cards, $about_cards ), 'category cards never share a slot between pages' );
 foreach ( $home_cards as $key ) {
 	check( 0 === strpos( $key, 'home_cat_' ), "home category card uses a home slot ($key)" );
@@ -298,8 +303,8 @@ foreach ( $home_cards as $key ) {
 foreach ( $about_cards as $key ) {
 	check( 0 === strpos( $key, 'about_cat_' ), "about category card uses an about slot ($key)" );
 }
-check( 9 === count( array_unique( $home_cards ) ), 'all nine home category cards have different images' );
-check( 9 === count( array_unique( $about_cards ) ), 'all nine about category cards have different images' );
+check( $expected_cards === count( array_unique( $home_cards ) ), 'all home category cards have different images' );
+check( $expected_cards === count( array_unique( $about_cards ) ), 'all about category cards have different images' );
 
 // 6. Call sites pass the right page scope to the shared components.
 $call_sites = array(

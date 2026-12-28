@@ -16,7 +16,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * 'quote' — product pages still check live Zoho stock and estimate shipping, but the
  *           delivery form creates a Zoho Books quotation only; no online payment.
- * 'pay'   — Razorpay checkout (used by the separate VIPUL Pipes theme/site).
+ * 'pay'   — Razorpay checkout (not used on this site; the shared plugins support it
+ *           for sister sites that sell online).
  *
  * The Raghushree Payments & Orders plugin (0.4.0+) reads this constant.
  */
@@ -39,7 +40,6 @@ $raghushree_includes = array(
 	'inc/payment-compat.php',
 	'inc/shipping-quotes.php',
 	'inc/template-functions.php',
-	'inc/vipul-redirect.php',
 	'inc/seo-meta.php',
 	'inc/schema.php',
 	'inc/seed-data.php',

@@ -647,11 +647,6 @@ main .sp-grade-card__desc, main .sp-tech-item__desc, main .sp-logistics-card__de
 .purchase-delivery__controls input { min-width: 0; }
 .purchase-delivery__controls button { border-radius: 8px; flex-shrink: 0; }
 .product-quote__result { margin-top: 8px; font-size: .85rem; }
-.packet-stepper { display: flex; align-items: center; max-width: 190px; }
-.packet-stepper input { text-align: center; border-radius: 0; }
-.packet-stepper button { min-width: 44px; border-radius: 8px; font-size: 1.2rem; }
-.purchase-sample { display: flex; align-items: center; gap: 8px; }
-.purchase-sample input { width: auto; min-height: auto; }
 .checkout-section[hidden] { display: none; }
 .product-checkout { max-width: none; margin: 0; padding: 0; background: transparent; }
 .checkout-heading { margin-bottom: 28px; }
@@ -772,9 +767,3 @@ main .sp-grade-card__desc, main .sp-tech-item__desc, main .sp-logistics-card__de
   .product-detail-heading.is-too-tall { position: static; }
 }
 
-/* Equal, rounded controls with intentional gaps rather than overlapping corners. */
-.product-quote .packet-stepper { display: grid; grid-template-columns: 54px minmax(0, 1fr) 54px; gap: 8px; width: min(100%, 242px); max-width: 100%; }
-.product-quote .packet-stepper button, .product-quote .packet-stepper input { box-sizing: border-box; width: 100%; min-width: 0; height: 54px; min-height: 54px; border-radius: 8px; }
-.product-quote .packet-stepper button { padding: 0; font-size: 1.2rem; }
-.product-quote .packet-stepper input { padding: 0 6px; text-align: center; appearance: textfield; -moz-appearance: textfield; }
-.product-quote .packet-stepper input::-webkit-inner-spin-button, .product-quote .packet-stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

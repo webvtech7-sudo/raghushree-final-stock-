@@ -76,8 +76,8 @@ The Customizer therefore has **six separate image sections**:
 
 | Customizer section | Slots | Notes |
 |---|---|---|
-| **Home Page Images** | `home_*` (25) | Banners, about split, quality split, the 5 story slides, the 4 application cards, 12 category cards |
-| **About Page Images** | `about_*` (32) | Hero, 4 overview stack images, quality, supply, the 5 story slides, the 4 application cards, 4 showcase cards, 12 category cards |
+| **Home Page Images** | `home_*` (20) | Hero banner, about split, quality split, the 5 story slides, the 4 application cards, 8 category cards |
+| **About Page Images** | `about_*` (28) | Hero, 4 overview stack images, quality, supply, the 5 story slides, the 4 application cards, 4 showcase cards, 8 category cards |
 | **Contact Page Images** | `contact_hero` | Contact page hero |
 | **Catalogue & Standard Pages Images** | `products_hero`, `page_hero` | Products listing hero; banner for standard pages, posts, search and 404 |
 | **Header Images** | `mega_menu_feature` | Mega menu feature photo |
@@ -87,13 +87,12 @@ The Customizer therefore has **six separate image sections**:
 
 | Slot | Where it appears |
 |---|---|
-| `home_hero_pipes` | Banner 1 — agriculture & irrigation pipes |
-| `home_hero` | Banner 2 — polymer raw materials (*also* the Home page Featured Image, if set) |
+| `home_hero` | Hero banner — polymer raw materials (*also* the Home page Featured Image, if set) |
 | `home_about` | “About Raghushree” split image |
 | `home_quality` | “Quality & Supply” split image |
 | `home_story_pp`, `home_story_pe`, `home_story_pvc`, `home_story_recycled`, `home_story_supply` | Visual Product Story slides 01–05 |
 | `home_app_injection`, `home_app_blow`, `home_app_extrusion`, `home_app_film` | The four application flip cards |
-| `home_cat_pp`, `home_cat_ldpe`, `home_cat_lldpe`, `home_cat_hdpe`, `home_cat_pvc`, `home_cat_pvc_resin`, `home_cat_pet`, `home_cat_recycled`, `home_cat_hoses`, `home_cat_suction_pipes`, `home_cat_tubing`, `home_cat_lay_flat` | The category cards (one slot per card) |
+| `home_cat_pp`, `home_cat_ldpe`, `home_cat_lldpe`, `home_cat_hdpe`, `home_cat_pvc`, `home_cat_pvc_resin`, `home_cat_pet`, `home_cat_recycled` | The category cards (one slot per card) |
 
 ### 3.2 About page slots
 
@@ -106,7 +105,7 @@ The Customizer therefore has **six separate image sections**:
 | `about_story_pp`, `about_story_pe`, `about_story_pvc`, `about_story_recycled`, `about_story_supply` | Visual Product Story slides 01–05 (About copy) |
 | `about_app_injection`, `about_app_blow`, `about_app_extrusion`, `about_app_film` | The four application flip cards |
 | `about_show_1` … `about_show_4` | The four “Inside Our Supply Capabilities” showcase cards |
-| `about_cat_pp` … `about_cat_lay_flat` (12) | The category cards (one slot per card) |
+| `about_cat_pp` … `about_cat_recycled` (8) | The category cards (one slot per card) |
 
 ### 3.3 Other slots
 
@@ -154,10 +153,8 @@ A category created later is matched by keyword (`ldpe`, `pp`, `pet`, `pvc`, `hos
 
 | Button (where it appears) | Destination | Change the label | Change the destination |
 |---|---|---|---|
-| Explore Products (hero, banner 2) | Products catalogue | `hero.php` → `buttons` array | same |
-| Request a Quote (hero, banner 2) | Contact form pre-set to “Request a Quotation” | `hero.php` | `raghushree_get_enquiry_url()` args |
-| Explore Pipe Range (hero, banner 1) | Products filtered by `polymer_cat=pvc-tubing` | `hero.php` | change the slug in `raghushree_get_products_url( array( 'polymer_cat' => … ) )` |
-| Get a Pipe Quote (hero, banner 1) | Contact form with the pipe material pre-filled | `hero.php` | same |
+| Explore Products (hero) | Products catalogue | `hero.php` → `buttons` array | same |
+| Request a Quote (hero) | Contact form pre-set to “Request a Quotation” | `hero.php` | `raghushree_get_enquiry_url()` args |
 | Buy now / View product (packet grid tiles) | Product page (purchase area `#product-purchase`) | `template-parts/components/product-tile.php` | automatic per product |
 | **+** on the centre slide (coverflow) | That product's page | — (icon) | automatic per product |
 | Explore All (packet grid) | Products catalogue | `template-parts/sections/home/product-categories.php` | same file |
@@ -192,30 +189,29 @@ Order of sections in `front-page.php`:
 | 14 | FAQ (5 questions) | `template-parts/sections/home/faq-section.php` |
 | 15 | Final CTA | `template-parts/sections/home/final-cta.php` |
 
-### 5.1 Banner carousel — `hero.php`
+### 5.1 Hero banner — `hero.php`
 
-Two banners share one layout. Everything is in the `$banners` array: element `[0]` is the agriculture/irrigation banner (shown first), element `[1]` is the polymer banner.
+One banner (polymer raw materials). Everything is in the `$banners` array; element `[0]` is the banner shown.
 
 ```php
 $banners = array(
     array(
-        'eyebrow'  => __( 'Agriculture & Irrigation Pipes', 'raghushree' ),   // small red label
-        'title'    => __( 'Pipes That Keep Farms Watered…', 'raghushree' ),   // <h1> of the page
-        'desc'     => __( 'PVC garden pipes, suction pipes…', 'raghushree' ),
-        'slot'     => 'home_hero_pipes',                                      // image slot
-        'post_id'  => 0,                                                      // 0 = use the slot
-        'alt'      => __( 'Representative irrigation pipes…', 'raghushree' ),  // image alt text
-        'buttons'  => array( … ),                                             // label, url, variant, icon
-        'tags'     => array( 'PVC Garden Pipes', … ),                         // last tag is highlighted
+        'eyebrow'  => __( 'Manufacturer, Exporter & Supplier of Plastic Raw Materials', 'raghushree' ), // small red label
+        'title'    => __( 'Dependable Polymer Raw Materials…', 'raghushree' ),  // <h1> of the page
+        'desc'     => __( 'Raghushree supplies Polypropylene (PP)…', 'raghushree' ),
+        'slot'     => 'home_hero',                                             // image slot
+        'post_id'  => $front_id,                                               // Home page Featured Image wins over the slot
+        'alt'      => '',                                                      // image alt text ('' = slot default)
+        'buttons'  => array( … ),                                              // label, url, variant, icon
+        'tags'     => array( 'PP', 'HDPE', … ),                                // last tag is highlighted
     ),
-    array( … same keys, slot 'home_hero', post_id $front_id … ),
 );
 ```
 
-* **Change the photo:** Customizer → *Homepage Banner 1 — Agriculture & Irrigation Pipes Image* / *Homepage Hero Image*.
-* **Change the rotation speed:** `assets/js/home-hero.js` → `var DELAY = 12000;` (milliseconds).
-* **Remove one banner:** delete its array block (keep at least one).
-* **Headings:** banner 1 uses `<h1>`, banner 2 uses `<h2>` (automatic — do not hand-edit the tags).
+* **Change the photo:** Customizer → *Home · Hero Banner Image — Polymer Raw Materials* (or set a Featured Image on the Home page).
+* **Add a second banner:** append another array with the same keys; the left/right arrows appear automatically and the banners rotate.
+* **Change the rotation speed (two or more banners):** `assets/js/home-hero.js` → `var DELAY = 12000;` (milliseconds).
+* **Headings:** every banner title is an `<h1>` (do not hand-edit the tags).
 * **Phone/WhatsApp/email badge** on the photo comes from the Customizer; empty fields disappear.
 
 ### 5.2 Packet grid — `product-categories.php`
@@ -389,7 +385,7 @@ Products → All Products → **Add New / Edit**:
 3. **Product page sections**: features, applications, technical properties, FAQs (with optional introductions).
 4. **Featured Image**, and the taxonomy boxes (Polymer Category, Material Grade, Material Form, Application Industry).
 5. **Page Attributes → Order** if you want it earlier in the grids (lower number = earlier).
-6. **Product Master — Pricing, GST & Shipping**: product type (polymer/pipe), 5–25 kg packet prices, sample, GST %, HSN, pipe packet quantity + measurements. **A pack only becomes buyable when its price is filled in.**
+6. **Product Master — Pricing, GST & Shipping**: 5–25 kg pack prices and measurements, sample, GST %, HSN. **A pack only becomes quotable when its price and measurements are filled in.**
 
 ### 8.3 Catalogue page
 
@@ -398,7 +394,7 @@ Products → All Products → **Add New / Edit**:
 | What you see | Edit here |
 |---|---|
 | Catalogue hero eyebrow, `<h1>`, intro | the `catalog-hero` block |
-| Sidebar category list and grouping (“Polymer materials” / “Pipes & hoses”) | generated from `raghushree_catalog_definitions()` in `inc/catalog-v2.php` |
+| Sidebar category list (“Polymer materials”) | generated from `raghushree_catalog_definitions()` in `inc/catalog-v2.php` |
 | Search box and button labels | the `catalog-search` form |
 | Empty state text | the `products-empty` block |
 | Cards per page | `posts_per_page => 24` in the `WP_Query` |
@@ -467,7 +463,6 @@ Meta descriptions that are not set explicitly fall back to the page excerpt/cont
 | Category cards are missing | Every category is empty, or products were not assigned to `polymer_category`. |
 | Image did not change | A Featured Image on that product/page overrides the slot, or the image was published in a different page's section (Home vs About). |
 | Slider shows only one side | Screen narrower than 768 px (one neighbour per side by design), or JavaScript blocked — the first slide still shows. |
-| Banner 2 never appears | JavaScript disabled, or a page builder script error; the carousel needs `assets/js/home-hero.js`. |
 | A section disappeared | Its `get_template_part()` line is commented out, or its data array is empty (e.g. no FAQ entries). |
 
 ---
@@ -476,9 +471,8 @@ Meta descriptions that are not set explicitly fall back to the page excerpt/cont
 
 | Task | Steps |
 |---|---|
-| Change the first banner photo | Customizer → *Homepage Banner 1 — Agriculture & Irrigation Pipes Image* → upload → Publish. |
-| Change the agriculture banner wording | `template-parts/sections/home/hero.php` → `$banners[0]` → `eyebrow` / `title` / `desc` / `tags`. |
-| Change the rotation speed | `assets/js/home-hero.js` → `DELAY` (milliseconds). |
+| Change the hero banner photo | Customizer → *Home · Hero Banner Image — Polymer Raw Materials* → upload → Publish (a Home page Featured Image also works). |
+| Change the hero banner wording | `template-parts/sections/home/hero.php` → `$banners[0]` → `eyebrow` / `title` / `desc` / `tags`. |
 | Change a homepage section heading | Open the section file listed in §5 and edit the `section-heading` array. |
 | Add a sixth trust card | `trust-bar.php` → append one `array( 'title' => …, 'desc' => … )` entry to `$strengths`. |
 | Add a FAQ | `faq-section.php` → append `array( 'question' => …, 'answer' => … )` to `$home_faqs`. |
@@ -488,7 +482,7 @@ Meta descriptions that are not set explicitly fall back to the page excerpt/cont
 | Change a category card photo | Customizer → Home Page Images (or About Page Images) → “Category Card — …”. |
 | Rename a category | Products → Polymer Categories → edit Name / Slug. |
 | Make a product buyable | Product Master → enable a pack size and enter its price (₹ before GST). |
-| Change a product's packet label (“25 kg” etc.) | Product Master → packet table (polymer) or *Packet size / description* (pipe). |
+| Change a product's pack sizes / prices | Product Master → pack table (5–25 kg rows: price, weight, dimensions, Show). |
 | Replace the contact hero photo | Customizer → *Contact Page Hero Image*. |
 | Hide the pinned 5-slide story | Comment out that `get_template_part()` in `front-page.php` (§9.3). |
 | Change the enquiry notification email | Customizer → *Sales & Marketing Email*. |
@@ -496,4 +490,4 @@ Meta descriptions that are not set explicitly fall back to the page excerpt/cont
 
 ---
 
-*Design previews used during development live in `docs/previews/` — they are documentation only and are never loaded by the live site.*
+*The static design previews that were used during development have been removed (they showed the old pipe-era home page); the live templates in `template-parts/` are the reference.*
