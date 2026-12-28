@@ -26,7 +26,7 @@ if ( empty( $product['id'] ) || empty( $product['permalink'] ) ) {
 $price      = raghushree_product_price_summary( (int) $product['id'] );
 $has_price  = ! empty( $price['has_price'] );
 $cta_url    = $has_price ? $product['permalink'] . '#product-purchase' : $product['permalink'];
-$cta_label  = $has_price ? __( 'Buy now', 'raghushree' ) : __( 'View product', 'raghushree' );
+$cta_label  = $has_price ? ( raghushree_quote_only_flow() ? __( 'Get quote', 'raghushree' ) : __( 'Buy now', 'raghushree' ) ) : __( 'View product', 'raghushree' );
 $cta_class  = $has_price ? 'btn--primary' : 'btn--dark';
 if ( $has_price ) {
 	/* translators: %s: formatted packet price, e.g. ₹1,250. */

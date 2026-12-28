@@ -9,6 +9,31 @@ Custom WordPress theme built specifically for **Raghushree (`Raghushree Plast Pr
 > **Changing any text, card, image, button or price:** [Content editing guide](docs/CONTENT-EDITING-GUIDE.md) lists, section by section and card by card, exactly where every piece of content lives and how to change it.
 >
 > **Current status:** the code and mocked tests are present, but the payment flow has not been verified end-to-end on the deployed WordPress site with the merchant's actual accounts. Keep live checkout disabled until staging and controlled live checks are complete. Shiprocket is used for **quotes only**; orders and delivery are managed manually in WordPress.
+>
+> **Quote-only polymer site (see [§0](#0-what-this-theme-covers-polymer-raw-materials-quote-only)):** this theme runs the Raghushree raw-materials website. Product pages end in a **quotation request**, not an online payment. The theme carries **no pipe catalog**: pipes are sold on a separate website with its own theme, so nothing pipe-related (categories, products, image slots, settings or copy) ships here.
+
+---
+
+## 0. What this theme covers: polymer raw materials, quote-only
+
+| | Raghushree site (this theme, `raghushree/`) |
+| --- | --- |
+| Products | Polymer granules & resin only: PVC Granules, PVC Resin, PP Granules, LDPE Granules, HDPE Granules (plus any further `polymer_category` terms you create) |
+| Product page | kg pack → price → delivery PIN → **Get quote** |
+| What is created | `rgpay_order` with status `quote_requested` + Zoho Books **estimate** (quotation PDF) — no payment, no stock hold |
+| Set by | `define( 'RAGHUSHREE_CHECKOUT_FLOW', 'quote' )` in `functions.php` |
+| Plugins (identical copies in `integrations/`) | Raghushree Payments & Orders ≥ 0.4.0, Zoho Books ≥ 0.2.0, Zoho Stock ≥ 0.2.0, Account, Product Access |
+
+**What is deliberately not in this theme**
+
+- No pipe categories or pipe products in the catalog installer (`inc/catalog-v2.php` defines the five polymer categories only), no "Pipes & hoses" group in the catalog sidebar or mega menu, no pipe banner on the home page, no pipe image slots in the Customizer, and no "Pipe / packet" product type in the Product Master (every product is a polymer product with kg packs; a product saved as "pipe" by an older theme version is read as a polymer product).
+- No sister-site URL setting or legacy pipe-page redirect. If the old pipe page URL on this domain still receives traffic, add a redirect with your hosting panel or a redirect plugin.
+- Pipe products or pipe categories that already exist in the WordPress database are **not deleted** by the theme (it never deletes content). They simply no longer appear in the catalog listing, category cards or menus. Remove them yourself under **Products → All Products** (filter by category → Trash) and **Products → Polymer Categories** once the separate pipe website is live.
+
+**After uploading this theme**
+
+- **Products → Payment & Shipping Setup** shows a *quote-only* notice. Razorpay keys are ignored on this site; Shiprocket credentials and the pickup PIN are still used for the delivery estimate shown in the quotation.
+- Customers see the quotation on the `[rgzb_confirm]` page (status *Quotation requested*) and in **My account → Orders** (*Quote requested* pill). Staff follow up from Zoho Books.
 
 ---
 
@@ -150,7 +175,7 @@ Defined in `inc/custom-post-types.php`:
 
 ## 9. How to edit a product, its card and gallery
 
-The **Products** menu contains both polymer and pipe products (some older editor labels still say “Polymer”). The same content box is also available on an existing Page using the Product Detail template after saving that template choice.
+The **Products** menu contains the polymer products. The same content box is also available on an existing Page using the Product Detail template after saving that template choice.
 
 ### Write the page and card
 
@@ -158,7 +183,7 @@ The **Products** menu contains both polymer and pipe products (some older editor
 2. In **Raghushree Polymer Product Specifications & Supply Data**, enter the **Short card and product introduction**. It appears both on the card and at the top of the product page. If it is empty, the WordPress **Excerpt** is used; if that is also empty, the first 26 words of the main description are used. If changing the Excerpt does not change the card, check this short introduction first.
 3. Add **Product highlights**, one point per line, for the bullets at the top. These are optional. The page no longer adds generic product claims or stock slideshow images.
 4. Set a **Featured Image** in the product sidebar. It is the product card image and first product-page image. Without one, the card uses its configured placeholder; the product page uses the first gallery image, or a neutral empty image area if there are no photos. Add useful alternative text in Media Library.
-5. Choose an existing supported **Polymer Category** (the categories also include pipes). You may also add verified **Material Grades** and **Material Forms** as card tags. Only categories in the predefined catalog appear in its listing.
+5. Choose an existing supported **Polymer Category**. You may also add verified **Material Grades** and **Material Forms** as card tags. Only categories in the predefined catalog appear in its listing.
 6. Under **Product page sections**, use the separate fields for features, applications, technical properties and FAQs. Add an optional introduction beneath each section heading. Click **Add another** for more rows or **Remove** to remove one. Technical properties require both a name and a value; FAQs require both a question and an answer. Sections appear when they have rows or an introduction. Existing applications, specifications and FAQs are loaded from the previous format when first edited; the original metadata remains stored. Use **Additional structured details** for optional grades, packaging, processing and datasheets. You can also write normal paragraphs and lists in the main editor.
 7. Configure **Product Master — Pricing, GST & Shipping** separately if online purchase is needed; content editing does not set up checkout. Click **Update** or **Publish**, then preview the page and `/products/`.
 
@@ -168,7 +193,7 @@ Product enquiry buttons link to the contact enquiry form with the product presel
 
 1. Edit a product, find **Additional product images** and click **Choose images**. Upload or select one or more images from the WordPress Media Library, then click **Add images**. No image IDs are needed.
 2. The image previews let you **Move earlier**, **Move later** or **Remove**. Click **Update** to save. The Featured Image is managed separately.
-3. Both pipe and polymer product pages show the Featured Image followed by your gallery images, in your chosen order. Duplicate Featured Images and invalid image references are skipped. With two or more images, visitors can use the arrows/dots; automatic rotation respects reduced-motion settings. A single image is shown without slider controls.
+3. Product pages show the Featured Image followed by your gallery images, in your chosen order. Duplicate Featured Images and invalid image references are skipped. With two or more images, visitors can use the arrows/dots; automatic rotation respects reduced-motion settings. A single image is shown without slider controls.
 4. Existing saved gallery IDs continue to work. If the Media Library JavaScript is unavailable, the old comma-separated ID field remains available as a fallback; do not remove existing values unless intended.
 
 ---
@@ -210,18 +235,11 @@ The homepage and the About page are ordered image-first. The shop sections are d
 
 These sections share `assets/css/shop.css` and `assets/js/shop.js`, which are only loaded on the homepage and the About page; the Products archive and product detail pages are unchanged. A static design preview (sample photos and sample prices) is available at [`docs/previews/home-preview.html`](docs/previews/home-preview.html).
 
-### Homepage banner carousel
+### Homepage hero banner
 
-`template-parts/sections/home/hero.php` renders **two banners with the same layout**:
+`template-parts/sections/home/hero.php` renders **one banner**: polymer raw materials (headline, description, Explore Products / Request a Quote buttons and the polymer tags). Its photograph is the `home_hero` slot (front page Featured Image, else `assets/images/bg-cta-3.jpg`); replace it in **Appearance → Customize → Home Page Images → Home · Hero Banner Image — Polymer Raw Materials**.
 
-| Banner | Content | Photograph |
-|---|---|---|
-| 1 | Agriculture & irrigation pipes (Kisan-facing copy, pipe range CTAs, pipe tags) | `home_hero_pipes` placeholder (`inc/image-placeholders.php`) |
-| 2 | Polymer raw materials (the original homepage copy and polymer tags) | `home_hero` (front page Featured Image or `assets/images/bg-cta-3.jpg`) |
-
-They rotate every **12 seconds** with **left/right arrow buttons only — no dots**, pause on hover and keyboard focus, support the arrow keys, and do not auto-rotate when the visitor prefers reduced motion. Without JavaScript the first banner stays visible. Banner photographs are **full colour** — the previous greyscale filter has been removed.
-
-Replace either photograph in **Appearance → Customize → Home Page Images** (`Home · Banner 1 Image — Agriculture & Irrigation Pipes`, `Home · Banner 2 Image — Polymer Raw Materials`); the Kisan/irrigation banner is a placeholder until real photography is uploaded.
+The markup is still a small carousel: add another entry to the `$banners` array in `hero.php` and the left/right arrow buttons appear and the banners rotate every **12 seconds** (pause on hover and keyboard focus, arrow keys, no auto-rotation under reduced motion, first banner visible without JavaScript). With a single banner no arrows are rendered and nothing rotates.
 
 ---
 
@@ -423,16 +441,15 @@ Before public launch or paid traffic campaigns, Raghushree management should rev
 
 ### Install the requested catalog
 
-1. In WordPress, go to **Products → New Catalog Setup** and choose **Install / repair requested catalog** after backing up. It creates the specified polymer and pipe categories and listings, with no invented online prices, measurements or HSN codes. Existing products, their URLs and existing orders are not deleted or overwritten. Products that existed before this catalog was installed are excluded from the new catalog listing, even if they share a category. New listings are published for browsing but are enquiry-only until configured.
+1. In WordPress, go to **Products → New Catalog Setup** and choose **Install / repair requested catalog** after backing up. It creates the five polymer categories and their listings, with no invented online prices, measurements or HSN codes. Existing products, their URLs and existing orders are not deleted or overwritten. Products that existed before this catalog was installed are excluded from the new catalog listing, even if they share a category. New listings are published for browsing but are enquiry-only until configured.
 2. Edit each new product under **Products → All Products**. Add verified descriptions and images, select its category and configure the Product Master below. Update the product and re-open it to verify saved values.
 3. The catalog sidebar and menu link to the requested categories. The new archive is organized by category and supports server-side search and pagination. The existing old product URLs may still be accessible directly; they are not automatically unpublished. Review them separately if they must no longer be public.
 
 ### Product Master
 
-The **Product Master — Pricing, GST & Shipping** box is available on Products and on Pages saved with the Product Detail template. Set **Product type** to Polymer or Pipe, enter the product GST percentage (default **18%**) and the verified HSN code (4–8 digits, optional until known). Product prices are **before GST**. Confirm GST and HSN with your tax adviser.
+The **Product Master — Pricing, GST & Shipping** box is available on Products and on Pages saved with the Product Detail template. Every product is a polymer product (there is no product type to choose). Enter the product GST percentage (default **18%**) and the verified HSN code (4–8 digits, optional until known). Product prices are **before GST**. Confirm GST and HSN with your tax adviser.
 
-- **Polymer:** Configure 5, 10, 15, 20 and 25 kg rows individually: set price, packed weight and dimensions, then tick Show. 30 kg and larger orders are enquiry-only. A free sample can still be enabled separately; only shipping and its GST are charged for the sample. Previously saved 10/20 kg values are retained; legacy 30 kg data remains in the database but is not offered for checkout. New rows default to unavailable, not fabricated prices.
-- **Pipe:** Set a packet description and price per packet. Enter one line per supported quantity in the packet measurement box as `quantity, total packed weight kg, total length cm, total width cm, total height cm`. For example: `1, 8, 40, 30, 20` and `2, 17, 60, 40, 25`. These are illustrative, not default measurements. Each quantity needs actual **combined** measurements; unconfigured quantities require an enquiry. The server rejects quantities with a configured combined weight over 30 kg before asking Shiprocket. Price is per packet multiplied by the selected quantity. An optional free sample is configured in the sample row.
+- **Packs:** Configure 5, 10, 15, 20 and 25 kg rows individually: set price, packed weight and dimensions, then tick Show. 30 kg and larger orders are enquiry-only. A free sample can still be enabled separately; only shipping and its GST are charged for the sample. Previously saved 10/20 kg values are retained; legacy 30 kg data remains in the database but is not offered for checkout. New rows default to unavailable, not fabricated prices.
 - If validation fails, the master values are not saved and an admin notice appears. The product post itself may already have been saved by WordPress. Correct the fields and update again.
 
 ### How the total is calculated
@@ -454,7 +471,7 @@ The product page shows a breakdown alongside delivery details. The amount and ta
 - **Test Shiprocket** checks authentication only. **Test courier rate** uses a published product ID, option key (`10kg` or `packet_1`, for example) and delivery PIN to check the lowest available prepaid rate without creating an order or pickup. The configured real Shiprocket account is contacted even in Razorpay Test mode.
 - **For `SR-RATE-DATA`:** After updating the theme, run **Test Shiprocket courier rate** with the affected product, pack and delivery PIN. The admin notice now reports a fixed response-shape reason (invalid JSON, missing or invalid data, or unsupported currency) without displaying the provider body. Share that notice, not credentials. This reference is a theme-generated 502; it does not establish that Shiprocket sent HTTP 502. The actual account response is needed to diagnose the cause.
 - **If heavier packs show “shipping unavailable”:** In the affected product, check that the exact pack is enabled and has its own positive actual packed weight and all three dimensions. Under **Products → Payment & Shipping Setup → Test Shiprocket courier rate**, choose the product and pack (or enter their ID/key manually) and the same customer PIN. Run the test for both the working 5 kg and failing pack. The admin-only result distinguishes configuration, connection, provider HTTP status and no-rate failures; it does not expose credentials or provider response bodies. Ask your host or Shiprocket support about the reported stage/status if needed. Authentication success alone does not prove a given pack is serviceable. The code contains no general 5 kg maximum for polymer products, but the real reason for a specific failure cannot be determined without that test. A customer-visible reference such as `SR-RATE-HTTP` identifies the failure stage, not the provider response. Share only the reference or admin test result, never credentials. The browser’s `admin-ajax.php` 400 or 502 status alone does not identify the cause.
-- On staging, test polymer pack, sample and pipe quantities, including an unconfigured quantity and a pipe over 30 kg. Confirm product price, both GST amounts, total, lowest courier and customer details in **Products → Payment Orders** and Razorpay test mode. Check failed/closed payments and webhook delivery; do not dispatch test or uncertain orders. Live mode requires both the existing live-safety opt-in and the new **GST live-pricing safety** confirmation. The new checkbox is unchecked on upgrade; verify the tax treatment and staging totals before enabling it.
+- On staging, test polymer packs and the sample, including an unconfigured pack size. Confirm product price, both GST amounts, total, lowest courier and customer details in **Products → Payment Orders** and Razorpay test mode. Check failed/closed payments and webhook delivery; do not dispatch test or uncertain orders. Live mode requires both the existing live-safety opt-in and the new **GST live-pricing safety** confirmation. The new checkbox is unchecked on upgrade; verify the tax treatment and staging totals before enabling it.
 - Theme/plugin mixed versions disable new checkout to avoid an outdated amount. Install [`plugin-download/raghushree-payments.zip`](plugin-download/raghushree-payments.zip) as a replacement, not an additional copy. Legacy order snapshots and old manual-delivery data remain available; check Shiprocket for older shipments before booking a new one.
 - A known reconciliation risk remains: an unknown Razorpay order webhook is acknowledged with HTTP 200, including if it arrives before its order ID has been stored. A delivered webhook alone is not proof of a paid WordPress order. Manually reconcile uncertain payments with Razorpay; do not ask a customer to pay twice or ship until resolved.
 

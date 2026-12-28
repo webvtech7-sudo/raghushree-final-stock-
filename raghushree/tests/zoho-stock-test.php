@@ -19,14 +19,24 @@ function wp_json_encode( $v ) { return json_encode( $v ); }
 function raghushree_product_commerce( $id ) { return array( 'type' => 'polymer', 'gst_bps' => 1800, 'hsn' => '3902' ); }
 function raghushree_master_variations( $id ) { $rows = array( '5kg' => array( 'label' => '5 kg', 'weight_kg' => '5.2', 'length_cm' => '40', 'width_cm' => '30', 'height_cm' => '10' ), '25kg' => array( 'label' => '25 kg', 'weight_kg' => '25.5', 'length_cm' => '80', 'width_cm' => '50', 'height_cm' => '15' ), 'sample' => array() ); foreach ( $GLOBALS['pack_prices'] ?? array() as $k => $paise ) { $rows[ $k ]['price_paise'] = $paise; $rows[ $k ]['enabled'] = true; } return $rows; }
 function raghushree_tax_paise( $paise, $bps ) { return intdiv( (int) $paise * (int) $bps + 5000, 10000 ); }
-function rgpay_settings() { return array( 'mode' => 'test' ); }
+function rgpay_settings() { return array( 'mode' => 'test', 'shiprocket_email' => 'e', 'shiprocket_password' => 'p', 'pickup_pincode' => '208001' ); }
+// Shiprocket stand-ins: B2C couriers quote parcels up to 26 kg at Rs 100 + Rs 10/kg; heavier parcels get no courier.
+function raghushree_shiprocket_authenticate( $settings ) { return 'tok'; }
+function raghushree_lowest_shipping_rate( $data ) { if ( empty( $data['available_courier_companies'] ) ) { return false; } $c = $data['available_courier_companies'][0]; return array( 'courier_id' => (string) $c['courier_company_id'], 'courier_name' => $c['courier_name'], 'rate_paise' => (int) round( $c['rate'] * 100 ) ); }
+function add_query_arg( $args, $url ) { return $url . '?' . http_build_query( $args ); }
+function wp_remote_get( $url, $args = array() ) {
+	$GLOBALS['sr_calls'][] = $url; if ( ! empty( $GLOBALS['sr_down'] ) ) { return array( 'response' => array( 'code' => 500 ), 'body' => '' ); }
+	parse_str( (string) parse_url( $url, PHP_URL_QUERY ), $q ); $w = (float) $q['weight'];
+	$couriers = $w <= 26 ? array( array( 'courier_company_id' => 10, 'courier_name' => 'Delhivery Surface', 'rate' => 100 + 10 * $w ) ) : array();
+	return array( 'response' => array( 'code' => 200 ), 'body' => json_encode( array( 'currency' => 'INR', 'data' => array( 'available_courier_companies' => $couriers ) ) ) );
+}
 // Zoho Books plugin surface: pretend connected and return a canned item.
 function rgzb_settings() { return array( 'client_id' => 'id', 'client_secret' => 'secret', 'accounts_url' => 'https://accounts.zoho.in', 'api_base' => 'https://www.zohoapis.in/books/v3', 'organization_id' => '123' ); }
 function rgzb_token_store() { return array( 'refresh_token' => 'r', 'access_token' => 'a', 'expires_utc' => time() + 3600 ); }
 function rgzb_get_token( $force = false ) { return 'a'; } function rgzb_api_base( $s = null ) { return 'https://www.zohoapis.in/books/v3'; }
 function wp_remote_request( $url, $args ) { $GLOBALS['api'][] = $url; return array( 'body' => json_encode( $GLOBALS['zoho_response'] ), 'response' => array( 'code' => 200 ) ); }
 function wp_remote_retrieve_response_code( $r ) { return $r['response']['code']; } function wp_remote_retrieve_body( $r ) { return $r['body']; } function is_wp_error( $v ) { return $v instanceof WP_Error; }
-class WP_Error { public $code; public $message; public $data; public function __construct( $code = '', $message = '', $data = null ) { $this->code = $code; $this->message = $message; $this->data = $data; } public function get_error_code() { return $this->code; } public function get_error_message() { return $this->message; } }
+class WP_Error { public $code; public $message; public $data; public function __construct( $code = '', $message = '', $data = null ) { $this->code = $code; $this->message = $message; $this->data = $data; } public function get_error_code() { return $this->code; } public function get_error_message() { return $this->message; } public function get_error_data() { return $this->data; } }
 
 require __DIR__ . '/../integrations/raghushree-zoho-stock/raghushree-zoho-stock.php';
 
@@ -112,11 +122,28 @@ $rules = rgzs_product_rules( 7 );
 expect( 1000 === $rules['min_g'] && 500 === $rules['step_g'] && 0 === $rules['max_g'], 'rules from settings' );
 $dims = rgzs_package_dims( 7, 110000 );
 expect( 5 === $dims['bags'] && 112.2 === $dims['weight_kg'] && 75.0 === $dims['height_cm'] && 80.0 === $dims['length_cm'], '110 kg = 5 x 25-kg bags scaled from the largest configured pack' );
-$ship = rgzs_shipping( 7, 110000, '226001', 935000 ); // mode defaults to shiprocket_fallback; Shiprocket helpers are absent here, flat rate unset
-expect( is_wp_error( $ship ) && 'no_rate' === $ship->get_error_code(), 'no rate when neither courier nor flat rate is available' );
-$GLOBALS['options'][ RGZS_OPTION ]['ship_rate_paise'] = 800; // Rs 8/kg
+// Shiprocket: one consignment when a courier takes it, otherwise one parcel per bag with the rates added up.
+$GLOBALS['sr_calls'] = array();
+$ship = rgzs_shipping( 7, 20000, '226001', 170000 );
+expect( ! is_wp_error( $ship ) && 30400 === $ship['rate_paise'] && 1 === $ship['parcels'] && 'Delhivery Surface' === $ship['courier_name'], '20 kg ships as one 20.4 kg parcel: Rs 100 + Rs 204' );
+$ship = rgzs_shipping( 7, 30000, '226001', 255000 ); // 30.6 kg combined -> no courier -> 25 kg bag + 5 kg bag
+expect( ! is_wp_error( $ship ) && 50600 === $ship['rate_paise'] && 2 === $ship['parcels'] && 'Delhivery Surface (2 parcels)' === $ship['courier_name'] && 'shiprocket' === $ship['source'], '30 kg = 25.5 kg parcel (Rs 355) + 5.1 kg parcel (Rs 151)' );
+$GLOBALS['sr_calls'] = array();
 $ship = rgzs_shipping( 7, 110000, '226001', 935000 );
-expect( ! is_wp_error( $ship ) && 88000 === $ship['rate_paise'] && 'flat' === $ship['source'], 'flat Rs 8/kg x 110 kg = Rs 880' );
+expect( ! is_wp_error( $ship ) && 162200 === $ship['rate_paise'] && 5 === $ship['parcels'], '110 kg = 4 x 25.5 kg parcels (Rs 355 each) + 10.2 kg parcel (Rs 202)' );
+expect( 2 === count( $GLOBALS['sr_calls'] ), 'combined attempt plus one call per distinct parcel size (25 kg bag memoised from the 30 kg quote)' );
+$GLOBALS['options'][ RGZS_OPTION ]['shiprocket_max_kg'] = '20';
+$sr = rgzs_shiprocket_rate( 7, 110000, '226001', 935000 ); expect( is_wp_error( $sr ) && 'weight_limit' === $sr->get_error_code(), 'skip-Shiprocket cap applies per parcel (25.5 kg bag > 20 kg cap)' );
+$GLOBALS['options'][ RGZS_OPTION ]['shiprocket_max_kg'] = '0';
+$GLOBALS['sr_down'] = true;
+$ship = rgzs_shipping( 7, 60000, '226002', 510000 ); // new PIN (nothing memoised): combined and per-bag calls all fail, flat rate unset
+expect( is_wp_error( $ship ) && 'no_rate' === $ship->get_error_code() && false !== strpos( (string) $ship->get_error_data(), 'No flat' ), 'no rate when neither courier nor flat rate is available, with an admin hint' );
+$GLOBALS['options'][ RGZS_OPTION ]['ship_rate_paise'] = 800; // Rs 8/kg
+$ship = rgzs_shipping( 7, 110000, '226002', 935000 ); // Shiprocket still down for this PIN
+expect( ! is_wp_error( $ship ) && 88000 === $ship['rate_paise'] && 'flat' === $ship['source'], 'flat Rs 8/kg x 110 kg = Rs 880 when no courier quotes' );
+expect( 'shiprocket' === rgzs_shipping( 7, 110000, '226001', 935000 )['source'], 'a courier quote is preferred over the flat rate' );
+$GLOBALS['options'][ RGZS_OPTION ]['shipping_mode'] = 'per_kg';
+expect( 88000 === rgzs_shipping( 7, 110000, '226001', 935000 )['rate_paise'], 'flat-only mode never calls the courier' );
 $GLOBALS['options'][ RGZS_OPTION ]['shipping_mode'] = 'none';
 expect( 0 === rgzs_shipping( 7, 110000, '226001', 935000 )['rate_paise'], 'no-shipping mode' );
 

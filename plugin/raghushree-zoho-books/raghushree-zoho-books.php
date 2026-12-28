@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Raghushree Zoho Books
- * Description: Creates a Zoho Books Quote (Proforma Invoice) after a successful Razorpay payment. Background queue, no theme changes.
- * Version: 0.1.0
+ * Description: Creates a Zoho Books Quote (Proforma Invoice) after a successful Razorpay payment, or immediately after a quotation request on a quote-only site. Background queue, no theme changes.
+ * Version: 0.2.0
  * Requires PHP: 8.0
  * Requires Plugins: raghushree-payments
  */
@@ -224,6 +224,14 @@ function rgzb_log( $message ) {
  * Queue. A single scheduled event per order, deduped by meta.
  * ------------------------------------------------------------------ */
 
+/** Paid orders and quote-only requests (Raghushree quote flow) both get a Zoho Quote. */
+function rgzb_order_is_quotable( $order_id ) {
+	return in_array( get_post_meta( $order_id, '_rgpay_status', true ), array( 'paid', 'quote_requested' ), true );
+}
+function rgzb_is_quote_request( $order_id ) {
+	return 'quote_requested' === get_post_meta( $order_id, '_rgpay_status', true );
+}
+
 function rgzb_order_status( $order_id ) {
 	$value = get_post_meta( $order_id, '_rgzb_status', true );
 	return is_string( $value ) && '' !== $value ? $value : 'none';
@@ -231,7 +239,7 @@ function rgzb_order_status( $order_id ) {
 
 /** Enqueue document creation for a freshly paid order. Safe to call repeatedly. */
 function rgzb_enqueue( $order_id ) {
-	if ( ! rgzb_ready() || 'paid' !== get_post_meta( $order_id, '_rgpay_status', true ) ) { return false; }
+	if ( ! rgzb_ready() || ! rgzb_order_is_quotable( $order_id ) ) { return false; }
 	$status = rgzb_order_status( $order_id );
 	// Allow a failed order to be retried; otherwise only enqueue fresh/pending ones.
 	if ( 'processing' === $status ) { return false; }
@@ -311,7 +319,7 @@ function rgzb_build_payload( $order_id ) {
 		'line_items' => $line_items,
 		'reference_number' => rgzb_reference_number( $order_id, $s ),
 		'currency_code' => $s['currency'],
-		'notes' => rgzb_limit( 'Generated automatically from payment order #' . $order_id . '.', 500 ),
+		'notes' => rgzb_limit( rgzb_is_quote_request( $order_id ) ? 'Generated automatically from website quotation request #' . $order_id . '. No payment has been taken; confirm stock, price and delivery with the customer.' : 'Generated automatically from payment order #' . $order_id . '.', 500 ),
 	);
 	if ( ! empty( $s['place_of_supply'] ) ) { $payload['place_of_supply'] = $s['place_of_supply']; }
 	if ( ! empty( $s['gst_no'] ) ) { $payload['gst_no'] = $s['gst_no']; }
@@ -587,6 +595,12 @@ function rgzb_on_order_paid( $order_id, $payment_id ) {
 }
 add_action( 'rgpay_order_paid', 'rgzb_on_order_paid', 10, 2 );
 
+/** Quote-only flow: the payments plugin saved a quotation request (no payment); create the Zoho Quote immediately. */
+function rgzb_on_quote_requested( $order_id ) {
+	rgzb_enqueue( $order_id );
+}
+add_action( 'rgpay_quote_requested', 'rgzb_on_quote_requested', 10, 1 );
+
 // Fallback: recover paid orders whose quote was never created. Catches orders
 // with no _rgzb_status (hook never fired) and orders stuck in 'processing'
 // (job was interrupted). Runs on every admin page load as a safety net.
@@ -598,7 +612,7 @@ function rgzb_catchup_pending() {
 		'fields' => 'ids',
 		'posts_per_page' => 50,
 		'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery
-			array( 'key' => '_rgpay_status', 'value' => 'paid' ),
+			array( 'key' => '_rgpay_status', 'value' => array( 'paid', 'quote_requested' ), 'compare' => 'IN' ),
 		),
 	) );
 	foreach ( $ids as $id ) {
@@ -932,7 +946,7 @@ function rgzb_confirm_shortcode() {
 .rgzb-confirm-blur{position:absolute;inset:-20px;z-index:0;filter:blur(8px) saturate(.5);opacity:.22;pointer-events:none;background:inherit}
 
 /* ---- 3D box with soft edge shadow ---- */
-.rgzb-confirm-card{position:relative;z-index:1;width:100%;max-width:420px;margin:0 auto;padding:32px 28px 26px;background:linear-gradient(145deg,#FFFFFF 0%,#F3F4F6 100%);border:1px solid #DFE2E7;border-radius:20px;text-align:center;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;animation:rgzb-fade-up .5s ease;}
+.rgzb-confirm-card{position:relative;z-index:1;width:100%;max-width:420px;margin:0 auto;padding:32px 28px 26px;background:linear-gradient(145deg,#FFFFFF 0%,#F3F4F6 100%);border:1px solid #DFE2E7;border-radius:20px;text-align:center;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;animation:rgzb-fade-up .5s ease;box-shadow:0 1px 1px rgba(15,17,19,.03),0 3px 6px rgba(15,17,19,.04),0 8px 18px rgba(15,17,19,.06),0 18px 38px rgba(15,17,19,.08),0 30px 56px rgba(15,17,19,.06)}
 @keyframes rgzb-fade-up{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
 
 .rgzb-confirm-icon{width:50px;height:50px;margin:0 auto 16px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#E63946,#C5303C);box-shadow:0 4px 12px rgba(230,57,70,.30),0 2px 4px rgba(15,17,19,.06)}
@@ -1009,7 +1023,7 @@ function rgzb_confirm_shortcode() {
 			$html .= '<div class="rgzb-detail"><span class="rgzb-detail-label">Product</span><span class="rgzb-detail-value">' . esc_html( wp_trim_words( $product, 8 ) ) . '</span></div>';
 		}
 		if ( $number ) {
-			$html .= '<div class="rgzb-detail"><span class="rgzb-detail-label">Invoice</span><span class="rgzb-detail-value">' . esc_html( $number ) . '</span></div>';
+			$html .= '<div class="rgzb-detail"><span class="rgzb-detail-label">Proforma Invoice</span><span class="rgzb-detail-value">' . esc_html( $number ) . '</span></div>';
 		}
 		$html .= '</div>';
 
@@ -1021,6 +1035,33 @@ function rgzb_confirm_shortcode() {
 		if ( $email ) {
 			$html .= '<p class="rgzb-confirm-note">A copy has been sent to ' . esc_html( $email ) . '</p>';
 		}
+	} elseif ( 'quote_requested' === $status ) {
+		// Quote-only flow: nothing was paid; the Zoho Quote is the deliverable.
+		$html .= '<div class="rgzb-confirm-icon"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></div>';
+		$html .= '<h1 class="rgzb-confirm-title">Thank you, ' . esc_html( $display_name ) . '</h1>';
+		$html .= '<p class="rgzb-confirm-subtitle">Your quotation request is received. No payment has been taken.</p>';
+
+		$html .= '<div class="rgzb-confirm-badges">';
+		$html .= '<span class="rgzb-badge rgzb-badge--received">Request received</span>';
+		$html .= '<span class="rgzb-badge rgzb-badge--paid">Quotation ' . ( $number ? 'ready' : 'in progress' ) . '</span>';
+		$html .= '</div>';
+
+		$html .= '<div class="rgzb-confirm-details">';
+		$html .= '<div class="rgzb-detail"><span class="rgzb-detail-label">Request reference</span><span class="rgzb-detail-value">#' . esc_html( $order_id ) . '</span></div>';
+		if ( $product ) {
+			$html .= '<div class="rgzb-detail"><span class="rgzb-detail-label">Product</span><span class="rgzb-detail-value">' . esc_html( wp_trim_words( $product, 8 ) ) . '</span></div>';
+		}
+		if ( $number ) {
+			$html .= '<div class="rgzb-detail"><span class="rgzb-detail-label">Quotation</span><span class="rgzb-detail-value">' . esc_html( $number ) . '</span></div>';
+		}
+		$html .= '</div>';
+
+		if ( $pdf ) {
+			$html .= '<div class="rgzb-confirm-action"><a class="rgzb-download-btn" href="' . esc_url( $pdf ) . '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>Download your quotation</a></div>';
+		} else {
+			$html .= '<div class="rgzb-confirm-action"><p class="rgzb-confirm-note" style="margin:0 0 6px">Your quotation is being prepared and will appear here shortly.</p></div>';
+		}
+		$html .= '<p class="rgzb-confirm-note">Our team will confirm stock, final price and delivery with you before any payment.' . ( $email ? ' A copy has been sent to ' . esc_html( $email ) . '.' : '' ) . '</p>';
 	} else {
 		// Awaiting payment / other status
 		$html .= '<div class="rgzb-confirm-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.1" y2="16"/></svg></div>';

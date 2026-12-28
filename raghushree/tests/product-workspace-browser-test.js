@@ -59,10 +59,13 @@ async function login(page, user, pass) {
     if (await welcome.isVisible().catch(() => false)) await welcome.getByRole('button', { name: 'Close' }).click();
     const title = `Workspace product ${Date.now()}`;
     await page.frameLocator('iframe[name="editor-canvas"]').getByRole('textbox', { name: 'Add title' }).fill(title);
-    await page.locator('[name="rg_product_type"]').selectOption('pipe');
     await page.locator('[name="rg_gst"]').fill('18');
-    await page.locator('[name="rg_packet_price"]').fill('125.50');
-    await page.locator('[name="rg_packet_rows"]').fill('1, 8, 40, 30, 20');
+    await page.locator('[name="raghushree_master_price[10kg]"]').fill('125.50');
+    await page.locator('[name="raghushree_master_shipping[10kg][weight_kg]"]').fill('10.5');
+    await page.locator('[name="raghushree_master_shipping[10kg][length_cm]"]').fill('40');
+    await page.locator('[name="raghushree_master_shipping[10kg][width_cm]"]').fill('30');
+    await page.locator('[name="raghushree_master_shipping[10kg][height_cm]"]').fill('20');
+    await page.locator('[name="raghushree_master_enabled[10kg]"]').check();
     await page.getByRole('button', { name: 'Save draft', exact: true }).first().click();
     await page.waitForURL('**/post.php?post=*&action=edit', { timeout: 20000 });
     await page.getByText('Draft saved.').first().waitFor({ timeout: 20000 });
@@ -76,9 +79,10 @@ async function login(page, user, pass) {
     await page.getByText('Post published.').first().waitFor({ timeout: 20000 });
     const postId = new URL(page.url()).searchParams.get('post');
     assert(postId, 'new product ID');
-    await page.reload(); await page.locator('[name="rg_packet_price"]').waitFor();
-    assert.strictEqual(await page.locator('[name="rg_packet_price"]').inputValue(), '125.50');
-    assert.strictEqual(await page.locator('[name="rg_packet_rows"]').inputValue(), '1, 8, 40, 30, 20');
+    await page.reload(); await page.locator('[name="raghushree_master_price[10kg]"]').waitFor();
+    assert.strictEqual(await page.locator('[name="raghushree_master_price[10kg]"]').inputValue(), '125.50');
+    assert.strictEqual(await page.locator('[name="raghushree_master_shipping[10kg][weight_kg]"]').inputValue(), '10.5');
+    assert.ok(await page.locator('[name="raghushree_master_enabled[10kg]"]').isChecked());
     assert((await page.locator('#raghushree_gallery_ids').inputValue()).trim(), 'image saved');
 
     await page.goto(`${base}/wp-admin/edit.php?post_type=products`);

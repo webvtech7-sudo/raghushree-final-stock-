@@ -438,7 +438,7 @@ function rgacc_dashboard_shortcode() {
 					$manual = (string) get_post_meta( $id, '_rgpay_manual_status', true );
 					$pdf    = (string) get_post_meta( $id, '_rgzb_pdf_token', true );
 					$est_no = (string) get_post_meta( $id, '_rgzb_estimate_number', true );
-					$label  = 'paid' === $pay ? 'Paid' : ( 'pending' === $pay ? 'Pending' : str_replace( '_', ' ', $pay ) );
+					$label  = 'paid' === $pay ? 'Paid' : ( 'pending' === $pay ? 'Pending' : ( 'quote_requested' === $pay ? 'Quote requested' : str_replace( '_', ' ', $pay ) ) );
 					$manual_label = 'fulfilled' === $manual ? 'Fulfilled' : ( 'awaiting' === $manual ? 'Awaiting dispatch' : '—' );
 					?>
 					<tr>
@@ -449,7 +449,7 @@ function rgacc_dashboard_shortcode() {
 							<?php if ( isset( $record['total_paise'] ) ) : ?><br><small><?php echo esc_html( rgacc_money( $record['total_paise'] ) ); ?></small><?php endif; ?>
 						</td>
 						<td data-label="Total"><?php echo esc_html( isset( $record['total_paise'] ) ? rgacc_money( $record['total_paise'] ) : '—' ); ?></td>
-						<td data-label="Payment"><span class="rgacc-pill rgacc-pill--<?php echo esc_attr( 'paid' === $pay ? 'ok' : ( 'pending' === $pay ? 'wait' : 'bad' ) ); ?>"><?php echo esc_html( $label ); ?></span></td>
+						<td data-label="Payment"><span class="rgacc-pill rgacc-pill--<?php echo esc_attr( 'paid' === $pay ? 'ok' : ( in_array( $pay, array( 'pending', 'quote_requested' ), true ) ? 'wait' : 'bad' ) ); ?>"><?php echo esc_html( $label ); ?></span></td>
 						<td data-label="Delivery"><?php echo esc_html( $manual_label ); ?><?php if ( $manual === 'fulfilled' && get_post_meta( $id, '_rgpay_manual_courier', true ) ) : ?><br><small><?php echo esc_html( get_post_meta( $id, '_rgpay_manual_courier', true ) ); ?></small><?php endif; ?></td>
 						<td data-label="Invoice">
 							<?php if ( $pdf ) : ?>

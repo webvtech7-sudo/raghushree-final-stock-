@@ -1,0 +1,1741 @@
+/* ==========================================================================
+   Raghushree — Dedicated VIPUL Pipes (विपुल पाइप्स) Brand Experience
+   Clean, mobile-first D2C/B2C layout inheriting Raghushree's light theme
+   with soft rounded edges, subtle layered shadows, gentle surface contrast,
+   and unmistakable tappable buttons (zero hard grid borders).
+   ========================================================================== */
+
+/* Soft section rhythm & gentle surface contrast on mobile & desktop */
+.vipul-page > .section {
+  position: relative;
+}
+
+.vipul-page > .section.surface--pearl {
+  background-color: var(--pearl);
+}
+
+.vipul-page > .section .section-heading {
+  margin-bottom: var(--space-5);
+}
+
+@media (min-width: 768px) {
+  .vipul-page > .section .section-heading {
+    margin-bottom: var(--space-6);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Section A: Hero
+   -------------------------------------------------------------------------- */
+.vipul-hero {
+  position: relative;
+  padding-block: clamp(1.75rem, 5vw, 4.25rem);
+  overflow-x: clip;
+  background-color: var(--ink);
+  color: var(--text-on-dark);
+}
+
+.vipul-hero__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: center;
+}
+
+@media (min-width: 960px) {
+  .vipul-hero__grid {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: clamp(2rem, 4.5vw, 4rem);
+  }
+}
+
+.vipul-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 6px 8px;
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-sm);
+  background-color: var(--ink-soft);
+  box-shadow: var(--shadow-sm);
+}
+
+.vipul-brand-pill__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-xs);
+  background-color: var(--accent);
+  color: var(--white);
+  font-family: var(--font-heading);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.vipul-brand-pill__text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--font-heading);
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+  color: var(--text-on-dark);
+}
+
+.vipul-brand-pill__hi {
+  font-family: var(--font-body);
+  font-weight: 600;
+  color: var(--accent-light);
+}
+
+.vipul-hero__title {
+  font-family: var(--font-heading);
+  font-size: clamp(1.75rem, 4.2vw, 3rem);
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.015em;
+  color: var(--text-on-dark);
+  margin: 0 0 var(--space-3);
+}
+
+.vipul-hero__lead {
+  font-size: clamp(0.95rem, 1.2vw, 1.1rem);
+  line-height: var(--lh-body);
+  color: var(--text-on-dark-muted);
+  margin: 0 0 var(--space-5);
+  max-width: 52ch;
+}
+
+.vipul-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+@media (max-width: 479px) {
+  .vipul-hero__actions {
+    flex-direction: column;
+  }
+
+  .vipul-hero__actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+.vipul-hero__media {
+  position: relative;
+  margin: 0;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  aspect-ratio: var(--ratio-banner);
+  background-color: var(--ink-soft);
+  box-shadow: var(--shadow-lg);
+}
+
+.vipul-hero__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+/* --------------------------------------------------------------------------
+   Section B: Brand Recognition ("पहचानिए असली विपुल पाइप्स")
+   Sticky left brand card stays pinned until right checklist finishes scrolling
+   -------------------------------------------------------------------------- */
+.vipul-recognition-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .vipul-recognition-feature {
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    gap: var(--space-7);
+  }
+
+  .vipul-recognition-feature__visual {
+    position: sticky;
+    top: calc(var(--header-height) + 28px);
+    align-self: start;
+  }
+}
+
+.vipul-recognition-feature__visual {
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background-color: var(--pearl);
+  box-shadow: var(--shadow-sm);
+}
+
+@media (min-width: 640px) {
+  .vipul-recognition-feature__visual {
+    padding: var(--space-5);
+  }
+}
+
+.vipul-recognition-feature__media {
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  aspect-ratio: var(--ratio-card);
+  background-color: var(--white);
+  box-shadow: var(--shadow-xs);
+}
+
+.vipul-recognition-feature__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+.vipul-recognition-feature__caption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--space-3);
+}
+
+.vipul-recognition-feature__caption strong {
+  font-family: var(--font-heading);
+  font-size: 0.95rem;
+  color: var(--ink);
+}
+
+.vipul-recognition-feature__caption span {
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+}
+
+.vipul-recognition-feature__content h3 {
+  margin: var(--space-2) 0 var(--space-4);
+}
+
+.vipul-checklist {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-5);
+}
+
+.vipul-checklist__item {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background-color: var(--pearl);
+  box-shadow: var(--shadow-xs);
+}
+
+.vipul-checklist__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background-color: var(--ink);
+  color: var(--white);
+  font-family: var(--font-heading);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.vipul-checklist__hi {
+  margin: 0 0 4px;
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--cta);
+}
+
+.vipul-checklist__body h4 {
+  font-size: 0.98rem;
+  margin: 0 0 4px;
+}
+
+.vipul-checklist__body p:last-child {
+  margin: 0;
+  font-size: var(--text-small);
+  color: var(--text-muted);
+}
+
+.vipul-recognition-feature__cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+@media (max-width: 479px) {
+  .vipul-recognition-feature__cta .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Section C: Product Identification Guide
+   Mobile: compact 2x2 quick-jump pills above visual cards
+   Desktop (>=960px): sticky left checkpoint column while right visuals scroll
+   -------------------------------------------------------------------------- */
+.vipul-id-guide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .vipul-id-guide {
+    grid-template-columns: minmax(0, 0.4fr) minmax(0, 0.6fr);
+    gap: var(--space-6);
+    align-items: start;
+  }
+
+  .vipul-id-guide__sticky {
+    position: sticky;
+    top: calc(var(--header-height) + 28px);
+    align-self: start;
+  }
+}
+
+.vipul-id-guide__tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (min-width: 960px) {
+  .vipul-id-guide__tabs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+}
+
+.vipul-id-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  min-height: 44px;
+  padding: 12px;
+  text-align: left;
+  border-radius: var(--radius-md);
+  background-color: var(--white);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: background-color var(--transition-fast) var(--ease-standard),
+              box-shadow var(--transition-fast) var(--ease-standard),
+              transform var(--transition-fast) var(--ease-standard);
+}
+
+@media (min-width: 960px) {
+  .vipul-id-tab {
+    padding: var(--space-4);
+    gap: 4px;
+  }
+}
+
+.vipul-id-tab:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
+.vipul-id-tab.is-active {
+  background-color: var(--ink);
+  color: var(--text-on-dark);
+  box-shadow: var(--shadow-md);
+}
+
+.vipul-id-tab__step {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cta);
+}
+
+.vipul-id-tab.is-active .vipul-id-tab__step {
+  color: var(--accent-light);
+}
+
+.vipul-id-tab__title {
+  font-family: var(--font-heading);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: inherit;
+}
+
+@media (min-width: 960px) {
+  .vipul-id-tab__title {
+    font-size: 1rem;
+  }
+}
+
+.vipul-id-tab__hi {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+@media (min-width: 960px) {
+  .vipul-id-tab__hi {
+    font-size: var(--text-small);
+  }
+}
+
+.vipul-id-tab.is-active .vipul-id-tab__hi {
+  color: var(--text-on-dark-muted);
+}
+
+.vipul-id-guide__stream {
+  display: grid;
+  gap: var(--space-5);
+}
+
+@media (min-width: 960px) {
+  .vipul-id-guide__stream {
+    gap: var(--space-6);
+  }
+}
+
+.vipul-id-panel {
+  scroll-margin-top: calc(var(--header-height) + 24px);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background-color: var(--white);
+  box-shadow: var(--shadow-md);
+}
+
+.vipul-id-panel__media-wrap {
+  position: relative;
+  padding: var(--space-3);
+  background-color: var(--tint);
+}
+
+@media (min-width: 640px) {
+  .vipul-id-panel__media-wrap {
+    padding: var(--space-4);
+  }
+}
+
+.vipul-id-panel__media {
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  aspect-ratio: var(--ratio-card);
+  background-color: var(--white);
+  box-shadow: var(--shadow-xs);
+}
+
+.vipul-id-panel__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.vipul-id-panel__body {
+  padding: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .vipul-id-panel__body {
+    padding: var(--space-5);
+  }
+}
+
+.vipul-id-panel__body h3 {
+  margin: var(--space-2) 0 6px;
+}
+
+.vipul-id-panel__hi {
+  margin: 0 0 var(--space-2);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--cta);
+}
+
+.vipul-id-panel__body p:last-child {
+  margin: 0;
+  font-size: var(--text-small);
+}
+
+/* --------------------------------------------------------------------------
+   Section D: Explore Our Products (Clean Uncluttered D2C Product Cards)
+   -------------------------------------------------------------------------- */
+.vipul-filter-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+  overflow-x: auto;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.vipul-filter-bar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .vipul-filter-bar {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    padding-bottom: 0;
+    margin-bottom: var(--space-6);
+  }
+}
+
+.vipul-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background-color: var(--pearl);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-small);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: var(--shadow-xs);
+  transition: background-color var(--transition-fast) var(--ease-standard),
+              color var(--transition-fast) var(--ease-standard),
+              box-shadow var(--transition-fast) var(--ease-standard),
+              transform var(--transition-fast) var(--ease-standard);
+}
+
+.vipul-filter-pill:hover {
+  background-color: var(--tint);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.vipul-filter-pill.is-active {
+  background-color: var(--ink);
+  color: var(--text-on-dark);
+  box-shadow: var(--shadow-sm);
+}
+
+.vipul-filter-pill__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  background-color: var(--white);
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(15, 17, 19, 0.06);
+}
+
+.vipul-filter-pill.is-active .vipul-filter-pill__count {
+  background-color: var(--cta);
+  color: var(--white);
+  box-shadow: none;
+}
+
+.vipul-product-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+@media (min-width: 600px) {
+  .vipul-product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+}
+
+@media (min-width: 1040px) {
+  .vipul-product-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+}
+
+.vipul-product-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background-color: var(--white);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition-normal) var(--ease-standard),
+              box-shadow var(--transition-normal) var(--ease-standard);
+}
+
+.vipul-product-card[hidden] {
+  display: none;
+}
+
+.vipul-product-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-hover);
+}
+
+.vipul-product-card--flagship {
+  box-shadow: var(--shadow-md);
+}
+
+/* Standardized 1:1 Product Container (object-fit: contain, zero transform) */
+.vipul-product-card__media {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  aspect-ratio: var(--ratio-product);
+  background-color: var(--pearl);
+  overflow: hidden;
+}
+
+.vipul-product-card__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+.vipul-product-card__brand-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  padding: 5px 10px;
+  border-radius: var(--radius-xs);
+  background-color: var(--cta);
+  color: var(--white);
+  font-family: var(--font-heading);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.vipul-product-card__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  padding: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .vipul-product-card__body {
+    padding: var(--space-5);
+  }
+}
+
+.vipul-product-card__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: var(--space-2);
+}
+
+.vipul-product-card__cat {
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--cta);
+}
+
+.vipul-product-card__hi {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--text-subtle);
+}
+
+.vipul-product-card__title {
+  font-size: 1.1rem;
+  line-height: 1.32;
+  margin: 0 0 var(--space-4);
+}
+
+.vipul-product-card__title a {
+  color: var(--ink);
+}
+
+.vipul-product-card__title a:hover {
+  color: var(--cta);
+}
+
+.vipul-product-card__actions {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (max-width: 359px) {
+  .vipul-product-card__actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.vipul-product-card__actions .btn {
+  width: 100%;
+  justify-content: center;
+  padding-inline: 10px;
+}
+
+.vipul-products-footer {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-6);
+}
+
+/* --------------------------------------------------------------------------
+   Section E: Agricultural Applications (4:3 Cover Photography)
+   -------------------------------------------------------------------------- */
+.vipul-apps-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+@media (min-width: 720px) {
+  .vipul-apps-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+}
+
+.vipul-app-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background-color: var(--white);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition-normal) var(--ease-standard),
+              box-shadow var(--transition-normal) var(--ease-standard);
+}
+
+.vipul-app-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-hover);
+}
+
+.vipul-app-card__media {
+  position: relative;
+  aspect-ratio: var(--ratio-card);
+  overflow: hidden;
+  background-color: var(--ink);
+}
+
+.vipul-app-card__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform var(--transition-slow) var(--ease-standard);
+}
+
+.vipul-app-card:hover .vipul-app-card__media img {
+  transform: scale(1.03);
+}
+
+.vipul-app-card__badge {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 2;
+  padding: 5px 10px;
+  border-radius: var(--radius-xs);
+  background-color: rgba(15, 17, 19, 0.86);
+  color: var(--white);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+.vipul-app-card__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  padding: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .vipul-app-card__body {
+    padding: var(--space-5);
+  }
+}
+
+.vipul-app-card__tag {
+  font-size: var(--text-caption);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--cta);
+  margin-bottom: 6px;
+}
+
+.vipul-app-card__title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 var(--space-2);
+  font-size: 1.15rem;
+}
+
+.vipul-app-card__title small {
+  font-family: var(--font-body);
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--text-subtle);
+}
+
+.vipul-app-card__desc {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-small);
+  color: var(--text-muted);
+}
+
+.vipul-app-card__link {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  background-color: var(--accent-10);
+  box-shadow: 0 2px 8px rgba(197, 48, 60, 0.08);
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--cta);
+  transition: background-color var(--transition-fast) var(--ease-standard),
+              color var(--transition-fast) var(--ease-standard),
+              box-shadow var(--transition-fast) var(--ease-standard),
+              transform var(--transition-fast) var(--ease-standard);
+}
+
+@media (min-width: 640px) {
+  .vipul-app-card__link {
+    width: auto;
+    align-self: flex-start;
+  }
+}
+
+.vipul-app-card__link:hover {
+  background-color: var(--cta);
+  color: var(--white);
+  box-shadow: 0 6px 16px rgba(197, 48, 60, 0.24);
+  transform: translateY(-1px);
+}
+
+/* --------------------------------------------------------------------------
+   Section F: Choose the Right Pipe (Interactive Selector)
+   -------------------------------------------------------------------------- */
+.vipul-selector {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.vipul-selector__choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+@media (min-width: 440px) {
+  .vipul-selector__choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1080px) {
+  .vipul-selector__choices {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.vipul-choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 44px;
+  padding: var(--space-4);
+  text-align: left;
+  border-radius: var(--radius-md);
+  background-color: var(--pearl);
+  color: var(--ink);
+  box-shadow: var(--shadow-xs);
+  cursor: pointer;
+  transition: background-color var(--transition-fast) var(--ease-standard),
+              color var(--transition-fast) var(--ease-standard),
+              transform var(--transition-fast) var(--ease-standard),
+              box-shadow var(--transition-fast) var(--ease-standard);
+}
+
+.vipul-choice-card:hover {
+  background-color: var(--white);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.vipul-choice-card.is-active {
+  background-color: var(--ink);
+  color: var(--text-on-dark);
+  box-shadow: var(--shadow-md);
+}
+
+.vipul-choice-card__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-xs);
+  background-color: var(--white);
+  color: var(--cta);
+  font-family: var(--font-heading);
+  font-size: 0.8rem;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(15, 17, 19, 0.06);
+}
+
+.vipul-choice-card.is-active .vipul-choice-card__num {
+  background-color: var(--cta);
+  color: var(--white);
+  box-shadow: none;
+}
+
+.vipul-choice-card__hi {
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.vipul-choice-card__en {
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+}
+
+.vipul-choice-card.is-active .vipul-choice-card__en {
+  color: var(--text-on-dark-muted);
+}
+
+.vipul-rec-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background-color: var(--pearl);
+  box-shadow: var(--shadow-sm);
+  align-items: center;
+}
+
+.vipul-rec-card[hidden] {
+  display: none;
+}
+
+@media (min-width: 840px) {
+  .vipul-rec-card {
+    grid-template-columns: minmax(0, 270px) minmax(0, 1fr);
+    gap: var(--space-6);
+    padding: var(--space-6);
+  }
+}
+
+.vipul-rec-card__media {
+  position: relative;
+  width: 100%;
+  max-width: 240px;
+  margin-inline: auto;
+  aspect-ratio: var(--ratio-product);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background-color: var(--white);
+  box-shadow: var(--shadow-xs);
+}
+
+@media (min-width: 840px) {
+  .vipul-rec-card__media {
+    max-width: none;
+    margin-inline: 0;
+  }
+}
+
+.vipul-rec-card__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+.vipul-rec-card__body h3 {
+  margin: var(--space-2) 0 var(--space-2);
+}
+
+.vipul-rec-card__why {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-small);
+  color: var(--text-muted);
+}
+
+.vipul-rec-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 var(--space-5);
+}
+
+.vipul-rec-card__tags li {
+  padding: 5px 10px;
+  border-radius: var(--radius-xs);
+  background-color: var(--white);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--ink);
+  box-shadow: var(--shadow-xs);
+}
+
+.vipul-rec-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+@media (max-width: 479px) {
+  .vipul-rec-card__actions {
+    flex-direction: column;
+  }
+
+  .vipul-rec-card__actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Section G: Farmer Trust & Brand Confidence
+   -------------------------------------------------------------------------- */
+.vipul-trust .section-heading {
+  max-width: 760px;
+}
+
+/* G1. Trust pillars — four factual cards */
+.vipul-trust-pillars {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin: 0 0 var(--space-7);
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 600px) {
+  .vipul-trust-pillars {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .vipul-trust-pillars {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+}
+
+.vipul-pillar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  background-color: var(--white);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition-normal) var(--ease-standard),
+              box-shadow var(--transition-normal) var(--ease-standard);
+}
+
+.vipul-pillar:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-hover);
+}
+
+.vipul-pillar__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--accent-06);
+  color: var(--accent);
+}
+
+.vipul-pillar__icon .svg-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.vipul-pillar__hi {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.vipul-pillar__title {
+  font-family: var(--font-heading);
+  font-size: 1.05rem;
+  line-height: 1.3;
+  color: var(--heading);
+}
+
+.vipul-pillar p {
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+/* G2. Farmer voices + demonstration panels */
+.vipul-trust-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  margin-bottom: var(--space-7);
+}
+
+@media (min-width: 900px) {
+  .vipul-trust-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+}
+
+.vipul-trust-panel {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  background-color: var(--white);
+  box-shadow: var(--shadow-sm);
+}
+
+@media (min-width: 768px) {
+  .vipul-trust-panel {
+    padding: var(--space-6);
+  }
+}
+
+.vipul-trust-panel__head {
+  padding-bottom: var(--space-4);
+  margin-bottom: var(--space-5);
+  border-bottom: 1px solid var(--line);
+}
+
+.vipul-trust-panel__head .eyebrow {
+  margin-bottom: var(--space-2);
+}
+
+.vipul-trust-panel__head h3 {
+  margin: 0;
+  font-size: clamp(1.25rem, 2.2vw, 1.5rem);
+}
+
+/* Quotes (only rendered when real testimonials exist) */
+.vipul-quotes {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.vipul-quote-card {
+  position: relative;
+  margin: 0;
+  padding: var(--space-5) var(--space-5) var(--space-4) var(--space-6);
+  border-radius: var(--radius-sm);
+  background-color: var(--pearl);
+}
+
+.vipul-quote-card::before {
+  content: "\201C";
+  position: absolute;
+  top: 6px;
+  left: 14px;
+  font-family: var(--font-heading);
+  font-size: 3rem;
+  line-height: 1;
+  color: var(--accent);
+  opacity: 0.55;
+}
+
+.vipul-quote-card__text {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-body);
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.vipul-quote-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: var(--text-small);
+  color: var(--text-muted);
+}
+
+.vipul-quote-card__meta strong {
+  color: var(--heading);
+}
+
+/* Honest empty state (no fabricated reviews) */
+.vipul-honest-box {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border-radius: var(--radius-sm);
+  background-color: var(--pearl);
+  background-image: linear-gradient(135deg, rgba(230, 57, 70, 0.06), rgba(230, 57, 70, 0) 55%);
+}
+
+.vipul-honest-box__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background-color: var(--white);
+  color: var(--accent);
+  box-shadow: var(--shadow-xs);
+}
+
+.vipul-honest-box__hi {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--heading);
+}
+
+.vipul-honest-box__text {
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: 1.65;
+  color: var(--text-muted);
+}
+
+.vipul-honest-box .btn {
+  margin-top: var(--space-2);
+}
+
+/* Video list (only rendered when real videos exist) */
+.vipul-video-list {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.vipul-video-card {
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background-color: var(--pearl);
+}
+
+.vipul-video-card__frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background-color: var(--ink);
+}
+
+.vipul-video-card__frame iframe,
+.vipul-video-card__frame video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.vipul-video-card__body {
+  padding: var(--space-4);
+}
+
+.vipul-video-card__body h4 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.vipul-video-card__body p {
+  margin: 0;
+  font-size: var(--text-small);
+  color: var(--text-muted);
+}
+
+/* Video placeholder (customer-facing, no admin jargon) */
+.vipul-video-placeholder {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.vipul-video-placeholder__media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background-color: var(--ink);
+}
+
+.vipul-video-placeholder__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  filter: saturate(0.9);
+}
+
+.vipul-video-placeholder__overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  text-align: center;
+  background: linear-gradient(180deg, rgba(15, 17, 19, 0.25), rgba(15, 17, 19, 0.72));
+  color: var(--text-on-dark);
+}
+
+.vipul-video-placeholder__play {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.92);
+  box-shadow: var(--shadow-dark);
+}
+
+.vipul-video-placeholder__play::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 54%;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 11px 0 11px 19px;
+  border-color: transparent transparent transparent var(--accent);
+  transform: translate(-50%, -50%);
+}
+
+.vipul-video-placeholder__badge {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background-color: var(--accent);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--white);
+}
+
+.vipul-video-placeholder__overlay p {
+  margin: 0;
+  max-width: 320px;
+  font-size: var(--text-small);
+  line-height: 1.5;
+  color: var(--text-on-dark);
+}
+
+.vipul-video-placeholder__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.vipul-video-placeholder__foot p {
+  margin: 0;
+  flex: 1 1 220px;
+  font-size: var(--text-small);
+  color: var(--text-muted);
+}
+
+.vipul-admin-hint {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-xs);
+  background-color: var(--tint);
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+}
+
+/* G3. Dealer & helpdesk card */
+.vipul-dealer-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: var(--space-7);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background-color: var(--white);
+  box-shadow: var(--shadow-md);
+}
+
+@media (min-width: 900px) {
+  .vipul-dealer-card {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+}
+
+.vipul-dealer-card__info {
+  position: relative;
+  padding: var(--space-6) var(--space-5);
+}
+
+@media (min-width: 768px) {
+  .vipul-dealer-card__info {
+    padding: var(--space-7) var(--space-6);
+  }
+}
+
+.vipul-dealer-card__info::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: linear-gradient(90deg, var(--accent), var(--cta));
+}
+
+.vipul-dealer-card__info h3 {
+  margin: var(--space-2) 0 var(--space-2);
+  font-size: clamp(1.3rem, 2.4vw, 1.65rem);
+}
+
+.vipul-dealer-card__hi {
+  margin: 0 0 var(--space-2);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.vipul-dealer-details {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-5) 0 0;
+}
+
+.vipul-dealer-details > div {
+  display: grid;
+  gap: 4px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background-color: var(--pearl);
+}
+
+.vipul-dealer-details dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.vipul-dealer-details dt .svg-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.vipul-dealer-details dd {
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.vipul-dealer-details dd a {
+  font-weight: 600;
+  color: var(--heading);
+  text-decoration: none;
+}
+
+.vipul-dealer-details dd a:hover {
+  color: var(--cta);
+  text-decoration: underline;
+}
+
+.vipul-dealer-card__actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-5);
+  background-color: var(--ink);
+  color: var(--text-on-dark-muted);
+}
+
+@media (min-width: 768px) {
+  .vipul-dealer-card__actions {
+    padding: var(--space-7) var(--space-6);
+  }
+}
+
+.vipul-dealer-card__actions h4 {
+  margin: 0;
+  font-size: clamp(1.15rem, 2vw, 1.35rem);
+  line-height: 1.35;
+  color: var(--text-on-dark);
+}
+
+.vipul-dealer-card__actions p {
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: 1.6;
+  color: var(--text-on-dark-muted);
+}
+
+.vipul-dealer-card__btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+@media (max-width: 479px) {
+  .vipul-dealer-card__btns .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* G4. FAQ block */
+.vipul-faq-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+@media (min-width: 1024px) {
+  .vipul-faq-wrap {
+    grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+    gap: var(--space-8);
+    align-items: start;
+  }
+
+  .vipul-faq-wrap__head {
+    position: sticky;
+    top: calc(var(--header-height) + var(--space-5));
+  }
+}
+
+.vipul-faq-wrap__head h3 {
+  margin: var(--space-2) 0 var(--space-3);
+  font-size: clamp(1.3rem, 2.4vw, 1.65rem);
+}
+
+.vipul-faq-wrap__head p {
+  margin: 0;
+  font-size: var(--text-small);
+}
+
+.vipul-faq-wrap__list .faq-list {
+  margin: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Section H: Purchase & Enquiry hub (dark surface)
+   -------------------------------------------------------------------------- */
+.vipul-purchase__head {
+  max-width: 720px;
+  margin: 0 auto var(--space-6);
+  text-align: center;
+}
+
+.vipul-purchase__head .eyebrow {
+  justify-content: center;
+}
+
+.vipul-purchase__head h2 {
+  margin: 0 0 var(--space-3);
+  font-size: clamp(1.6rem, 3.4vw, 2.3rem);
+  line-height: 1.25;
+  color: var(--text-on-dark);
+}
+
+.vipul-purchase__lead {
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: 1.65;
+  color: var(--text-on-dark-muted);
+}
+
+.vipul-action-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 600px) {
+  .vipul-action-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .vipul-action-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+}
+
+.vipul-action-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 100%;
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  background-color: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+  color: var(--text-on-dark-muted);
+  text-decoration: none;
+  transition: transform var(--transition-normal) var(--ease-standard),
+              background-color var(--transition-normal) var(--ease-standard),
+              box-shadow var(--transition-normal) var(--ease-standard);
+}
+
+.vipul-action-tile:hover,
+.vipul-action-tile:focus-visible {
+  transform: translateY(-3px);
+  background-color: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22), var(--shadow-dark);
+  text-decoration: none;
+}
+
+.vipul-action-tile:focus-visible {
+  outline: 2px solid var(--accent-light);
+  outline-offset: 3px;
+}
+
+.vipul-action-tile__hi {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--accent-light);
+}
+
+.vipul-action-tile__title {
+  font-family: var(--font-heading);
+  font-size: 1.15rem;
+  line-height: 1.3;
+  color: var(--text-on-dark);
+}
+
+.vipul-action-tile__desc {
+  flex: 1;
+  font-size: var(--text-small);
+  line-height: 1.6;
+  color: var(--text-on-dark-muted);
+}
+
+.vipul-action-tile__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: var(--space-3);
+  font-size: var(--text-button);
+  font-weight: 700;
+  color: var(--text-on-dark);
+}
+
+.vipul-action-tile__cta .svg-icon {
+  width: 18px;
+  height: 18px;
+  transition: transform var(--transition-fast) var(--ease-standard);
+}
+
+.vipul-action-tile:hover .vipul-action-tile__cta .icon-arrow {
+  transform: translateX(4px);
+}
+
+.vipul-action-tile--whatsapp {
+  box-shadow: inset 0 0 0 1px rgba(37, 211, 102, 0.45);
+}
+
+.vipul-action-tile--whatsapp .vipul-action-tile__hi,
+.vipul-action-tile--whatsapp .vipul-action-tile__cta {
+  color: #5EE38C;
+}
+
+.vipul-action-tile--whatsapp:hover,
+.vipul-action-tile--whatsapp:focus-visible {
+  background-color: rgba(37, 211, 102, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(37, 211, 102, 0.7), var(--shadow-dark);
+}
+
+.vipul-action-tile--accent {
+  background-color: var(--accent);
+  box-shadow: 0 14px 34px rgba(230, 57, 70, 0.35);
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.vipul-action-tile--accent .vipul-action-tile__hi {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.vipul-action-tile--accent .vipul-action-tile__desc {
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.vipul-action-tile--accent:hover,
+.vipul-action-tile--accent:focus-visible {
+  background-color: var(--cta);
+  box-shadow: 0 18px 40px rgba(230, 57, 70, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vipul-pillar,
+  .vipul-action-tile,
+  .vipul-action-tile__cta .svg-icon {
+    transition: none;
+  }
+
+  .vipul-pillar:hover,
+  .vipul-action-tile:hover {
+    transform: none;
+  }
+}

@@ -65,7 +65,7 @@ Zoho has no separate "proforma invoice" entity. A Quote *is* the proforma invoic
 - **Reference prefix** — default `RG`; combined with the order + payment reference for traceability.
 - **Company name**, **Place of supply**, **Your GSTIN** — shown on the quote.
 - **Email the quote** — sends the Quote to the customer from Zoho.
-- **Confirmation page** — URL of a page containing the `[rgzb_confirm]` shortcode. The customer is sent there after a verified payment. Use `__ORDER__` in the URL to have the order ID substituted.
+- **Confirmation page** — URL of a page containing the `[rgzb_confirm]` shortcode. The customer is sent here after a verified payment. The order ID is passed securely via a **cookie** (not a URL parameter), so enter just the plain page URL — no `__ORDER__` placeholder needed. This works reliably on all hosts, including those that strip query parameters via server-side redirects.
 
 ## Testing the whole flow
 

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Raghushree Zoho Stock & Custom Quantity
  * Description: Replaces the fixed kg dropdown with a custom kg input that is checked live against Zoho Books / Zoho Inventory stock. Quantities up to the available stock pay online through the existing Razorpay checkout; paid orders are committed in Zoho as confirmed Sales Orders. No theme changes.
- * Version: 0.1.0
+ * Version: 0.2.0
  * Requires PHP: 8.0
  */
 // Needs the Raghushree Payments and Raghushree Zoho Books plugins active. Checked at runtime (admin notice + fail-closed)
@@ -282,7 +282,8 @@ function rgzs_release_pending_for( $email_hash ) {
  * ------------------------------------------------------------------ */
 
 function rgzs_payment_settings() { $v = function_exists( 'rgpay_settings' ) ? rgpay_settings() : get_option( 'raghushree_payment_settings', array() ); return is_array( $v ) ? $v : array(); }
-function rgzs_package_dims( $pid, $grams ) {
+/** The largest Product Master pack with weight and measurements (else the global bag), used as the shipping unit. */
+function rgzs_reference_pack( $pid ) {
 	$ref = null;
 	if ( function_exists( 'raghushree_master_variations' ) ) {
 		foreach ( raghushree_master_variations( $pid ) as $key => $row ) {
@@ -295,28 +296,58 @@ function rgzs_package_dims( $pid, $grams ) {
 		$s = rgzs_settings();
 		if ( (float) $s['bag_kg'] > 0 && (float) $s['bag_length_cm'] > 0 && (float) $s['bag_width_cm'] > 0 && (float) $s['bag_height_cm'] > 0 ) { $ref = array( 'nominal_kg' => (float) $s['bag_kg'], 'weight_kg' => (float) $s['bag_kg'], 'length_cm' => (float) $s['bag_length_cm'], 'width_cm' => (float) $s['bag_width_cm'], 'height_cm' => (float) $s['bag_height_cm'] ); }
 	}
-	if ( null === $ref ) { return null; }
+	return $ref;
+}
+/** One parcel holding $grams of product, scaled from the reference pack (weight pro rata, bags stacked in height). */
+function rgzs_parcel_dims( $ref, $grams ) {
 	$nominal_g = $ref['nominal_kg'] * 1000; $bags = max( 1, (int) ceil( $grams / $nominal_g ) );
 	return array( 'weight_kg' => min( 99999, max( 0.1, round( $ref['weight_kg'] * $grams / $nominal_g, 3 ) ) ), 'length_cm' => $ref['length_cm'], 'width_cm' => $ref['width_cm'], 'height_cm' => min( 99999, round( $ref['height_cm'] * $bags, 1 ) ), 'bags' => $bags );
 }
+function rgzs_package_dims( $pid, $grams ) { $ref = rgzs_reference_pack( $pid ); return $ref ? rgzs_parcel_dims( $ref, $grams ) : null; }
+/** Serviceability for one parcel. Memoised per request so identical bags cost a single call. */
+function rgzs_shiprocket_query( $dims, $pin, $declared_paise, $pickup, $token ) {
+	static $memo = array();
+	$key = md5( wp_json_encode( array( $dims['weight_kg'], $dims['length_cm'], $dims['width_cm'], $dims['height_cm'], $pin, (int) $declared_paise ) ) );
+	if ( isset( $memo[ $key ] ) ) { return $memo[ $key ]; }
+	$query = array( 'pickup_postcode' => $pickup, 'delivery_postcode' => $pin, 'cod' => 0, 'weight' => $dims['weight_kg'], 'length' => $dims['length_cm'], 'breadth' => $dims['width_cm'], 'height' => $dims['height_cm'], 'declared_value' => number_format( (int) $declared_paise / 100, 2, '.', '' ) );
+	$response = wp_remote_get( add_query_arg( $query, 'https://apiv2.shiprocket.in/v1/external/courier/serviceability/' ), array( 'timeout' => 15, 'redirection' => 0, 'headers' => array( 'Authorization' => 'Bearer ' . $token, 'Accept' => 'application/json' ) ) );
+	if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) { return $memo[ $key ] = new WP_Error( 'courier_http', 'Courier rates unavailable.' ); }
+	$body = json_decode( wp_remote_retrieve_body( $response ), true );
+	if ( ! is_array( $body ) || ! isset( $body['data'] ) || ! is_array( $body['data'] ) || ( isset( $body['currency'] ) && ( ! is_string( $body['currency'] ) || 'INR' !== strtoupper( trim( $body['currency'] ) ) ) ) ) { return $memo[ $key ] = new WP_Error( 'courier_response', 'Courier rates unavailable.' ); }
+	$rate = raghushree_lowest_shipping_rate( $body['data'] );
+	if ( false === $rate ) { return $memo[ $key ] = new WP_Error( 'no_rate', sprintf( 'No courier rate for a %s kg parcel to %s.', rtrim( rtrim( number_format( $dims['weight_kg'], 3, '.', '' ), '0' ), '.' ), $pin ) ); }
+	return $memo[ $key ] = array( 'rate_paise' => (int) $rate['rate_paise'], 'courier_name' => (string) $rate['courier_name'], 'courier_id' => (string) $rate['courier_id'] );
+}
+/**
+ * Shiprocket rate for the quantity. First as one consignment; when no courier takes that weight (B2C couriers stop
+ * around 25–30 kg per package), as separate parcels of one bag each — 30 kg = a 25 kg bag plus a 5 kg bag — with the
+ * per-parcel rates added up. Bags are quoted once each, so 110 kg costs two API calls, not five.
+ */
 function rgzs_shiprocket_rate( $pid, $grams, $pin, $declared_paise ) {
 	if ( ! function_exists( 'raghushree_shiprocket_authenticate' ) || ! function_exists( 'raghushree_lowest_shipping_rate' ) ) { return new WP_Error( 'theme', 'Shipping helpers are unavailable.' ); }
-	$dims = rgzs_package_dims( $pid, $grams ); if ( ! $dims ) { return new WP_Error( 'package', 'No package dimensions configured.' ); }
+	$ref = rgzs_reference_pack( $pid ); if ( ! $ref ) { return new WP_Error( 'package', 'No package dimensions configured.' ); }
+	$dims = rgzs_parcel_dims( $ref, $grams );
 	$s = rgzs_settings(); $max = (float) $s['shiprocket_max_kg'];
-	if ( $max > 0 && $dims['weight_kg'] > $max ) { return new WP_Error( 'weight_limit', 'Above the courier weight limit.' ); }
 	$settings = rgzs_payment_settings();
 	if ( empty( $settings['shiprocket_email'] ) || empty( $settings['shiprocket_password'] ) ) { return new WP_Error( 'config', 'Shiprocket is not configured.' ); }
 	$pickup = isset( $settings['pickup_pincode'] ) ? (string) $settings['pickup_pincode'] : '208001';
 	if ( ! preg_match( '/^[1-9][0-9]{5}$/D', $pickup ) ) { return new WP_Error( 'pickup', 'Pickup PIN is not configured.' ); }
 	$token = raghushree_shiprocket_authenticate( $settings ); if ( is_wp_error( $token ) ) { return $token; }
-	$query = array( 'pickup_postcode' => $pickup, 'delivery_postcode' => $pin, 'cod' => 0, 'weight' => $dims['weight_kg'], 'length' => $dims['length_cm'], 'breadth' => $dims['width_cm'], 'height' => $dims['height_cm'], 'declared_value' => number_format( (int) $declared_paise / 100, 2, '.', '' ) );
-	$response = wp_remote_get( add_query_arg( $query, 'https://apiv2.shiprocket.in/v1/external/courier/serviceability/' ), array( 'timeout' => 15, 'redirection' => 0, 'headers' => array( 'Authorization' => 'Bearer ' . $token, 'Accept' => 'application/json' ) ) );
-	if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) { return new WP_Error( 'courier_http', 'Courier rates unavailable.' ); }
-	$body = json_decode( wp_remote_retrieve_body( $response ), true );
-	if ( ! is_array( $body ) || ! isset( $body['data'] ) || ! is_array( $body['data'] ) || ( isset( $body['currency'] ) && ( ! is_string( $body['currency'] ) || 'INR' !== strtoupper( trim( $body['currency'] ) ) ) ) ) { return new WP_Error( 'courier_response', 'Courier rates unavailable.' ); }
-	$rate = raghushree_lowest_shipping_rate( $body['data'] );
-	if ( false === $rate ) { return new WP_Error( 'no_rate', 'No courier rate for this weight and PIN.' ); }
-	return array( 'rate_paise' => (int) $rate['rate_paise'], 'courier_name' => (string) $rate['courier_name'], 'courier_id' => (string) $rate['courier_id'], 'source' => 'shiprocket' );
+	$combined = ( $max > 0 && $dims['weight_kg'] > $max ) ? new WP_Error( 'weight_limit', 'Above the courier weight limit.' ) : rgzs_shiprocket_query( $dims, $pin, $declared_paise, $pickup, $token );
+	if ( ! is_wp_error( $combined ) ) { return $combined + array( 'source' => 'shiprocket', 'parcels' => 1 ); }
+	if ( $dims['bags'] < 2 ) { return $combined; }
+	$nominal_g = (int) round( $ref['nominal_kg'] * 1000 ); $full = intdiv( $grams, $nominal_g ); $rem_g = $grams % $nominal_g;
+	$parcels = array(); if ( $full > 0 ) { $parcels[] = array( rgzs_parcel_dims( $ref, $nominal_g ), $full, $nominal_g ); } if ( $rem_g > 0 ) { $parcels[] = array( rgzs_parcel_dims( $ref, $rem_g ), 1, $rem_g ); }
+	$total = 0; $names = array(); $courier_id = '';
+	foreach ( $parcels as $row ) {
+		list( $pd, $count, $pg ) = $row;
+		if ( $max > 0 && $pd['weight_kg'] > $max ) { return new WP_Error( 'weight_limit', 'Above the courier weight limit.' ); }
+		$r = rgzs_shiprocket_query( $pd, $pin, (int) round( $declared_paise * $pg / max( 1, $grams ) ), $pickup, $token );
+		if ( is_wp_error( $r ) ) { return $r; }
+		$total += $r['rate_paise'] * $count; $names[ $r['courier_name'] ] = true; if ( '' === $courier_id ) { $courier_id = $r['courier_id']; }
+	}
+	$n = $full + ( $rem_g > 0 ? 1 : 0 );
+	return array( 'rate_paise' => $total, 'courier_name' => implode( ' / ', array_keys( $names ) ) . sprintf( ' (%d parcels)', $n ), 'courier_id' => $courier_id, 'source' => 'shiprocket', 'parcels' => $n );
 }
 function rgzs_shipping( $pid, $grams, $pin, $declared_paise ) {
 	$s = rgzs_settings(); $m = rgzs_product_meta( $pid ); $mode = $s['shipping_mode'];
@@ -325,10 +356,11 @@ function rgzs_shipping( $pid, $grams, $pin, $declared_paise ) {
 	if ( 'shiprocket_fallback' === $mode ) {
 		$sr = rgzs_shiprocket_rate( $pid, $grams, $pin, $declared_paise );
 		if ( ! is_wp_error( $sr ) ) { return $sr; }
-		rgzs_log( 'shiprocket ' . $sr->get_error_code() . ' for ' . rgzs_format_kg( $grams ) . ' kg to ' . $pin . ( $flat > 0 ? ' - using flat rate' : '' ) );
+		$why = 'Shiprocket: ' . $sr->get_error_code() . ' — ' . $sr->get_error_message() . ' (' . rgzs_format_kg( $grams ) . ' kg to ' . $pin . ').';
+		rgzs_log( 'shiprocket ' . $sr->get_error_code() . ' for ' . rgzs_format_kg( $grams ) . ' kg to ' . $pin . ( $flat > 0 ? ' - using flat rate' : ' - no flat rate set' ) );
 	}
 	if ( $flat > 0 ) { return array( 'rate_paise' => intdiv( $flat * $grams + 500, 1000 ), 'courier_name' => 'Freight at Rs ' . number_format( $flat / 100, 2 ) . '/kg', 'courier_id' => 'flat-rate', 'source' => 'flat' ); }
-	return new WP_Error( 'no_rate', 'shiprocket_fallback' === $mode ? 'Shipping could not be calculated for this quantity and PIN right now. Please try again shortly.' : 'Shipping is not configured for custom quantities yet. Please try again later.' );
+	return new WP_Error( 'no_rate', 'shiprocket_fallback' === $mode ? 'Shipping could not be calculated for this quantity and PIN right now. Please try again shortly.' : 'Shipping is not configured for custom quantities yet. Please try again later.', isset( $why ) ? $why . ' No flat ₹/kg fallback is set.' : 'No flat ₹/kg rate is set.' );
 }
 
 /* ------------------------------------------------------------------ *
@@ -372,13 +404,17 @@ function rgzs_quote_intercept() {
 	$product_paise = rgzs_product_paise( $rate, $grams );
 	if ( $product_paise < 1 || $product_paise > 2000000000 ) { rgzs_fail( 'This quantity cannot be priced online.' ); }
 	$ship = rgzs_shipping( $pid, $grams, $pin, $product_paise );
-	if ( is_wp_error( $ship ) ) { rgzs_fail( $ship->get_error_message(), 'no_rate' === $ship->get_error_code() ? 502 : 400 ); }
+	if ( is_wp_error( $ship ) ) {
+		$msg = $ship->get_error_message();
+		if ( current_user_can( 'manage_options' ) ) { $msg .= ' [Admins only: ' . ( $ship->get_error_data() ?: 'shipping failed' ) . ' Set a flat ₹/kg under Products → Custom Quantity so heavy orders always get a price.]'; }
+		rgzs_fail( $msg, 'no_rate' === $ship->get_error_code() ? 502 : 400 );
+	}
 	$gst_bps = max( 0, min( 10000, (int) ( $commerce['gst_bps'] ?? 1800 ) ) );
 	$product_gst = raghushree_tax_paise( $product_paise, $gst_bps ); $shipping_gst = raghushree_tax_paise( $ship['rate_paise'], 1800 );
 	$quote = array( 'rate_paise' => (int) $ship['rate_paise'], 'courier_name' => $ship['courier_name'], 'courier_id' => $ship['courier_id'], 'product_paise' => $product_paise, 'product_gst_paise' => $product_gst, 'product_gst_bps' => $gst_bps, 'shipping_gst_paise' => $shipping_gst, 'shipping_gst_bps' => 1800, 'total_paise' => $product_paise + $product_gst + (int) $ship['rate_paise'] + $shipping_gst, 'hsn' => (string) ( $commerce['hsn'] ?? '' ), 'product_name' => get_the_title( $post ), 'option_name' => rgzs_format_kg( $grams ) . ' kg', 'custom_kg' => rgzs_format_kg( $grams ), 'available_g' => (int) $stock['available_g'], 'rate_paise_per_kg' => $rate, 'tiers' => $stock['pricing']['tiers'] );
 	$option = 'custom_' . $grams . 'g';
 	$quote = apply_filters( 'raghushree_quote_result', $quote, $pid, $option, $pin ); // The payments snapshot filter ignores custom options; others may observe.
-	if ( empty( $quote['checkout_token'] ) && function_exists( 'rgpay_checkout_ready' ) && rgpay_checkout_ready() ) {
+	if ( empty( $quote['checkout_token'] ) && rgzs_flow_ready() ) {
 		$ps = rgzs_payment_settings();
 		try { $token = bin2hex( random_bytes( 32 ) ); } catch ( Exception $e ) { $token = ''; }
 		$snapshot = array( 'product_id' => $pid, 'option' => $option, 'pin' => $pin, 'quote' => $quote, 'pack' => rgzs_virtual_pack( $pid, $grams, $quote, $ship, $commerce ), 'mode' => $ps['mode'] ?? 'test', 'pickup_pincode' => $ps['pickup_pincode'] ?? '208001', 'quoted_utc' => gmdate( 'Y-m-d H:i:s' ), 'rgzs' => array( 'grams' => $grams, 'item_id' => $stock['item_id'], 'kg_per_unit' => $stock['kg_per_unit'], 'rate_paise_per_kg' => $rate, 'price_source' => $stock['pricing']['source'], 'zoho_g' => (int) $stock['zoho_g'], 'reserved_g' => (int) $stock['reserved_g'], 'ship_source' => $ship['source'] ) );
@@ -389,17 +425,31 @@ function rgzs_quote_intercept() {
 add_action( 'wp_ajax_raghushree_shipping_quote', 'rgzs_quote_intercept', 5 );
 add_action( 'wp_ajax_nopriv_raghushree_shipping_quote', 'rgzs_quote_intercept', 5 );
 
-/** Same contract as rgpay_start_checkout(), plus a fresh stock check and a payment hold. Produces a normal rgpay_order record. */
-function rgzs_checkout_intercept() {
+/** Active flow readiness: Razorpay checkout on the VIPUL Pipes site, quotation request on the quote-only Raghushree site. */
+function rgzs_flow_ready() {
+	if ( function_exists( 'rgpay_flow_ready' ) ) { return (bool) rgpay_flow_ready(); }
+	return function_exists( 'rgpay_checkout_ready' ) && rgpay_checkout_ready(); // Older payments plugin: payment flow only.
+}
+function rgzs_quote_only() { return function_exists( 'rgpay_quote_only' ) && rgpay_quote_only(); }
+
+/**
+ * Shared validation for a submitted custom-kg token (payment or quote request).
+ * Returns null when the token is not a custom-kg snapshot (the payments plugin
+ * handles fixed packs); fails the request on any inconsistency; otherwise returns
+ * the validated parts, including a fresh live stock check.
+ */
+function rgzs_validate_submission( $flow ) {
 	$token = rgzs_post( 'quote_token' );
-	if ( ! preg_match( '/^[a-f0-9]{64}$/D', $token ) ) { return; }
+	if ( ! preg_match( '/^[a-f0-9]{64}$/D', $token ) ) { return null; }
 	$hash = hash( 'sha256', $token ); $snapshot = get_transient( 'rgpay_q_' . $hash );
-	if ( ! is_array( $snapshot ) || empty( $snapshot['rgzs']['grams'] ) ) { return; } // Fixed-pack snapshot: the payments plugin handles it.
+	if ( ! is_array( $snapshot ) || empty( $snapshot['rgzs']['grams'] ) ) { return null; } // Fixed-pack snapshot: the payments plugin handles it.
 	check_ajax_referer( 'raghushree_shipping_quote', 'nonce' );
-	if ( ! function_exists( 'rgpay_checkout_ready' ) || ! rgpay_checkout_ready() || ! rgzs_ready() ) { rgzs_fail( 'Checkout is currently unavailable.' ); }
+	if ( 'quote' === $flow ) {
+		if ( ! rgzs_quote_only() || ! function_exists( 'rgpay_quote_flow_ready' ) || ! rgpay_quote_flow_ready() || ! rgzs_ready() ) { rgzs_fail( 'Quotation requests are currently unavailable.' ); }
+	} elseif ( ! function_exists( 'rgpay_checkout_ready' ) || ! rgpay_checkout_ready() || ! rgzs_ready() ) { rgzs_fail( 'Checkout is currently unavailable.' ); }
 	if ( ! isset( $snapshot['quote'], $snapshot['pack'], $snapshot['product_id'], $snapshot['option'], $snapshot['pin'], $snapshot['mode'] ) ) { rgzs_fail( 'Your shipping quote expired. Please check shipping again.' ); }
 	$s = rgzs_payment_settings(); $pid = (int) $snapshot['product_id']; $rz = $snapshot['rgzs']; $grams = (int) $rz['grams'];
-	if ( ( $s['mode'] ?? 'test' ) !== $snapshot['mode'] || ( $s['pickup_pincode'] ?? '208001' ) !== ( $snapshot['pickup_pincode'] ?? '' ) ) { rgzs_fail( 'Checkout settings changed. Please check shipping again.' ); }
+	if ( ( 'quote' !== $flow && ( $s['mode'] ?? 'test' ) !== $snapshot['mode'] ) || ( $s['pickup_pincode'] ?? '208001' ) !== ( $snapshot['pickup_pincode'] ?? '' ) ) { rgzs_fail( 'Checkout settings changed. Please check shipping again.' ); }
 	$post = get_post( $pid ); $meta = rgzs_product_meta( $pid );
 	if ( ! $post || 'publish' !== $post->post_status || ! rgzs_product_enabled( $pid ) || (string) $meta['item_id'] !== (string) $rz['item_id'] ) { rgzs_fail( 'Product details changed. Please check shipping again.' ); }
 	$customer = array( 'first_name' => rgpay_post_text( 'first_name', 50 ), 'last_name' => rgpay_post_text( 'last_name', 50 ), 'email' => sanitize_email( rgzs_post( 'email' ) ), 'phone' => rgzs_post( 'phone' ), 'address' => rgpay_post_text( 'address', 100 ), 'address_2' => rgpay_post_text( 'address_2', 100 ), 'city' => rgpay_post_text( 'city', 30 ), 'state' => rgpay_post_text( 'state', 50 ), 'pincode' => $snapshot['pin'] );
@@ -408,8 +458,8 @@ function rgzs_checkout_intercept() {
 	if ( ! isset( $quote['product_paise'], $quote['product_gst_paise'], $quote['rate_paise'], $quote['shipping_gst_paise'], $quote['total_paise'] ) || (int) $quote['product_paise'] !== (int) $snapshot['pack']['price_paise'] || (int) $quote['product_paise'] !== rgzs_product_paise( (int) $rz['rate_paise_per_kg'], $grams ) ) { rgzs_fail( 'Quote details are incomplete. Please check shipping again.' ); }
 	$total = (int) $quote['product_paise'] + (int) $quote['product_gst_paise'] + (int) $quote['rate_paise'] + (int) $quote['shipping_gst_paise'];
 	if ( $total !== (int) $quote['total_paise'] ) { rgzs_fail( 'Quote details are inconsistent. Please check shipping again.' ); }
-	if ( $total < 100 || $total > 2000000000 ) { rgzs_fail( 'This total cannot be paid online. Please contact us.' ); }
-	// Fresh stock check right before money changes hands.
+	if ( $total < 100 || $total > 2000000000 ) { rgzs_fail( 'quote' === $flow ? 'This total cannot be quoted online. Please contact us.' : 'This total cannot be paid online. Please contact us.' ); }
+	// Fresh stock check right before money changes hands (or the quotation is written).
 	$email_hash = hash( 'sha256', strtolower( $customer['email'] ) );
 	rgzs_release_pending_for( $email_hash );
 	$stock = rgzs_product_stock( $pid, true );
@@ -419,6 +469,14 @@ function rgzs_checkout_intercept() {
 	if ( ! add_option( $claim, time(), '', false ) ) { rgzs_fail( 'This quote has already been used. Please check shipping again.' ); }
 	delete_transient( 'rgpay_q_' . $hash );
 	wp_schedule_single_event( time() + HOUR_IN_SECONDS, 'rgpay_cleanup_quote_claim', array( $claim ) );
+	return compact( 'snapshot', 'pid', 'rz', 'grams', 'customer', 'quote', 'total', 'email_hash', 'stock' );
+}
+
+/** Same contract as rgpay_start_checkout(), plus a fresh stock check and a payment hold. Produces a normal rgpay_order record. */
+function rgzs_checkout_intercept() {
+	$v = rgzs_validate_submission( 'pay' );
+	if ( null === $v ) { return; }
+	$snapshot = $v['snapshot']; $pid = $v['pid']; $rz = $v['rz']; $grams = $v['grams']; $customer = $v['customer']; $quote = $v['quote']; $total = $v['total']; $email_hash = $v['email_hash']; $s = rgzs_payment_settings();
 	$order_id = wp_insert_post( array( 'post_type' => 'rgpay_order', 'post_status' => 'publish', 'post_title' => 'Pending order' ), true );
 	if ( is_wp_error( $order_id ) || ! $order_id ) { rgzs_fail( 'Could not create the order. Please check shipping again.', 500 ); }
 	try { $receipt_token = bin2hex( random_bytes( 32 ) ); } catch ( Exception $e ) { rgzs_fail( 'Could not start checkout. Please try again.', 500 ); }
@@ -443,6 +501,24 @@ function rgzs_checkout_intercept() {
 }
 add_action( 'wp_ajax_rgpay_start_checkout', 'rgzs_checkout_intercept', 5 );
 add_action( 'wp_ajax_nopriv_rgpay_start_checkout', 'rgzs_checkout_intercept', 5 );
+
+/**
+ * Quote-only site (Raghushree): a custom-kg quotation request. Same validation and
+ * fresh stock check as checkout, but no Razorpay order and no stock hold — stock is
+ * only read ("stock sync"); the Zoho Books plugin then writes the Quote.
+ */
+function rgzs_quote_request_intercept() {
+	$v = rgzs_validate_submission( 'quote' );
+	if ( null === $v ) { return; }
+	if ( ! function_exists( 'rgpay_insert_quote_request' ) || ! function_exists( 'rgpay_quote_request_response' ) ) { rgzs_fail( 'Quotation requests are currently unavailable. Please update the Raghushree Payments & Orders plugin.' ); }
+	$rz = $v['rz'];
+	$custom = array( 'grams' => $v['grams'], 'item_id' => (string) $rz['item_id'], 'kg_per_unit' => (float) $rz['kg_per_unit'], 'rate_paise_per_kg' => (int) $rz['rate_paise_per_kg'], 'ship_source' => (string) ( $rz['ship_source'] ?? '' ), 'flow' => 'quote' );
+	$order_id = rgpay_insert_quote_request( $v['snapshot'], $v['customer'], $v['total'], array( '_rgzs_custom' => $custom ) );
+	rgzs_log( 'quote request #' . $order_id . ': ' . rgzs_format_kg( $v['grams'] ) . ' kg checked against live stock (' . rgzs_format_kg( (int) $v['stock']['available_g'] ) . ' kg available); no hold, no payment.' );
+	wp_send_json_success( rgpay_quote_request_response( $order_id ) );
+}
+add_action( 'wp_ajax_rgpay_request_quote', 'rgzs_quote_request_intercept', 5 );
+add_action( 'wp_ajax_nopriv_rgpay_request_quote', 'rgzs_quote_request_intercept', 5 );
 
 /** Light stock poll for the product page (cached figure, never a fresh Zoho call per visitor). */
 function rgzs_stock_ajax() {
@@ -725,7 +801,7 @@ function rgzs_settings_screen() {
 		<tr><th scope="row">Stock figure</th><td><select name="stock_field"><?php foreach ( array( 'auto' => 'Auto (most conservative of available-for-sale / available / on hand)', 'available_for_sale_stock' => 'Available for sale (accounting)', 'actual_available_for_sale_stock' => 'Available for sale (physical)', 'available_stock' => 'Available stock (accounting)', 'actual_available_stock' => 'Available stock (physical)', 'stock_on_hand' => 'Stock on hand' ) as $k => $label ) : ?><option value="<?php echo esc_attr( $k ); ?>" <?php selected( $s['stock_field'], $k ); ?>><?php echo esc_html( $label ); ?></option><?php endforeach; ?></select> &nbsp; <label>Warehouse ID (optional) <input type="text" name="warehouse_id" value="<?php echo esc_attr( $s['warehouse_id'] ); ?>" size="18"></label> &nbsp; <label>Cache seconds <input type="number" name="cache_seconds" min="5" max="3600" value="<?php echo esc_attr( (int) $s['cache_seconds'] ); ?>" size="5"></label><br><span class="description">Page views use the cached figure; every quote and every checkout asks Zoho again before accepting the quantity.</span></td></tr>
 		<tr><th scope="row">After payment</th><td><select name="after_paid"><option value="salesorder" <?php selected( $s['after_paid'], 'salesorder' ); ?>>Create and confirm a Zoho Sales Order (commits the stock in Zoho)</option><option value="none" <?php selected( $s['after_paid'], 'none' ); ?>>Nothing — I update Zoho myself</option></select><br><label>Hold paid quantity locally for <input type="number" name="reserve_hours" min="1" max="720" value="<?php echo esc_attr( (int) $s['reserve_hours'] ); ?>" size="4"> hours</label> &nbsp; <label>Hold while paying for <input type="number" name="pending_minutes" min="5" max="180" value="<?php echo esc_attr( (int) $s['pending_minutes'] ); ?>" size="4"> minutes</label><br><span class="description">Holds are subtracted from the Zoho figure until the sales order is confirmed (or you mark the order synced), so two customers cannot both buy the last bag.</span></td></tr>
 		<tr><th scope="row">Price per kg</th><td><select name="price_source"><option value="packs_first" <?php selected( $s['price_source'] ?? 'packs_first', 'packs_first' ); ?>>Product Master pack prices first, then the Zoho item's selling price</option><option value="zoho_first" <?php selected( $s['price_source'] ?? 'packs_first', 'zoho_first' ); ?>>Zoho item's selling price first, then Product Master pack prices</option></select><br><span class="description">A product's own "Price per kg" in its Custom Quantity box always wins. Pack prices become ₹/kg tiers: with 5 kg at ₹1000 and 25 kg at ₹4500, 1–24 kg are priced at ₹200/kg and 25 kg or more at ₹180/kg. The Zoho rate is divided by "kg per Zoho unit".</span></td></tr>
-		<tr><th scope="row">Shipping for custom quantities</th><td><select name="shipping_mode"><option value="shiprocket_fallback" <?php selected( $s['shipping_mode'], 'shiprocket_fallback' ); ?>>Shiprocket live rate, then flat ₹/kg if no courier</option><option value="per_kg" <?php selected( $s['shipping_mode'], 'per_kg' ); ?>>Flat ₹/kg only</option><option value="none" <?php selected( $s['shipping_mode'], 'none' ); ?>>No online shipping charge (arranged after payment)</option></select> &nbsp; <label>Flat rate ₹ per kg <input type="text" name="ship_rate" value="<?php echo esc_attr( $rupees ); ?>" size="6"></label> &nbsp; <label>Skip Shiprocket above kg <input type="text" name="shiprocket_max_kg" value="<?php echo esc_attr( $s['shiprocket_max_kg'] ); ?>" size="5"></label><br><span class="description">Set a flat ₹/kg so heavy orders (e.g. 110 kg) always get a price even when no courier serves that weight. 18% GST is added to shipping as before.</span></td></tr>
+		<tr><th scope="row">Shipping for custom quantities</th><td><select name="shipping_mode"><option value="shiprocket_fallback" <?php selected( $s['shipping_mode'], 'shiprocket_fallback' ); ?>>Shiprocket live rate, then flat ₹/kg if no courier</option><option value="per_kg" <?php selected( $s['shipping_mode'], 'per_kg' ); ?>>Flat ₹/kg only</option><option value="none" <?php selected( $s['shipping_mode'], 'none' ); ?>>No online shipping charge (arranged after payment)</option></select> &nbsp; <label>Flat rate ₹ per kg <input type="text" name="ship_rate" value="<?php echo esc_attr( $rupees ); ?>" size="6"></label> &nbsp; <label>Skip Shiprocket above kg <input type="text" name="shiprocket_max_kg" value="<?php echo esc_attr( $s['shiprocket_max_kg'] ); ?>" size="5"></label><br><span class="description">Shiprocket is asked for one consignment first; when no courier takes that weight, each bag is quoted as its own parcel (30 kg = 25 kg + 5 kg) and the rates are added. Set a flat ₹/kg as well so orders always get a price even when no courier serves that PIN. 18% GST is added to shipping as before.</span></td></tr>
 		<tr><th scope="row">Default bag for courier sizing</th><td><label>kg <input type="text" name="bag_kg" value="<?php echo esc_attr( $s['bag_kg'] ); ?>" size="4"></label> <label>L cm <input type="text" name="bag_length_cm" value="<?php echo esc_attr( $s['bag_length_cm'] ); ?>" size="4"></label> <label>W cm <input type="text" name="bag_width_cm" value="<?php echo esc_attr( $s['bag_width_cm'] ); ?>" size="4"></label> <label>H cm <input type="text" name="bag_height_cm" value="<?php echo esc_attr( $s['bag_height_cm'] ); ?>" size="4"></label><br><span class="description">Used only when a product has no pack measurements in Product Master. Bags are stacked (height × number of bags) for the Shiprocket volumetric estimate.</span></td></tr>
 	</table>
 	<p><button class="button button-primary" type="submit">Save settings</button></p></form>

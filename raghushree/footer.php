@@ -17,7 +17,6 @@ $raghushree_catalog_items = raghushree_get_catalog_items( 7 );
 $raghushree_products_url  = raghushree_get_products_url();
 $raghushree_about_url     = raghushree_get_page_url( 'about' );
 $raghushree_contact_url   = raghushree_get_page_url( 'contact' );
-$raghushree_vipul_url     = function_exists( 'raghushree_get_vipul_pipes_url' ) ? raghushree_get_vipul_pipes_url() : raghushree_get_page_url( 'vipul-pipes' );
 $raghushree_whatsapp_url  = raghushree_get_whatsapp_url();
 $privacy_policy_url       = get_privacy_policy_url();
 ?>
@@ -54,7 +53,6 @@ $privacy_policy_url       = get_privacy_policy_url();
 				<h2 class="site-footer__heading"><?php esc_html_e( 'Quick Links', 'raghushree' ); ?></h2>
 				<ul class="site-footer__links">
 					<li><a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php esc_html_e( 'Home', 'raghushree' ); ?></a></li>
-					<li><a href="<?php echo esc_url( $raghushree_vipul_url ); ?>">विपुल पाइप्स (VIPUL Pipes)</a></li>
 					<li><a href="<?php echo esc_url( $raghushree_about_url ); ?>"><?php esc_html_e( 'About Raghushree', 'raghushree' ); ?></a></li>
 					<li><a href="<?php echo esc_url( $raghushree_products_url ); ?>"><?php esc_html_e( 'Products Catalog', 'raghushree' ); ?></a></li>
 					
@@ -67,7 +65,6 @@ $privacy_policy_url       = get_privacy_policy_url();
 				<h2 class="site-footer__heading"><?php esc_html_e( 'Quick Links', 'raghushree' ); ?></h2>
 				<ul class="site-footer__links">
 					<li><a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php esc_html_e( 'Home', 'raghushree' ); ?></a></li>
-					<li><a href="<?php echo esc_url( $raghushree_vipul_url ); ?>">विपुल पाइप्स (VIPUL Pipes)</a></li>
 					<li><a href="<?php echo esc_url( $raghushree_about_url ); ?>"><?php esc_html_e( 'About Raghushree', 'raghushree' ); ?></a></li>
 					<li><a href="<?php echo esc_url( $raghushree_products_url ); ?>"><?php esc_html_e( 'Products Catalog', 'raghushree' ); ?></a></li>
 					

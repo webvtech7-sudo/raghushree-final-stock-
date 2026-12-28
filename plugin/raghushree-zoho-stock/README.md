@@ -9,6 +9,15 @@ Replaces the fixed **5 / 10 / 15 / 20 / 25 kg dropdown** on polymer products wit
 
 No theme files are changed. Everything is a plugin that steps in front of the theme's quote handler and the payments plugin's checkout handler **only** for custom quantities; fixed packs, pipes and free samples behave exactly as before.
 
+## Two flows (0.2.0+)
+
+The plugin follows the theme's `RAGHUSHREE_CHECKOUT_FLOW` constant (read through the payments plugin 0.4.0+):
+
+| Site | Flow | Custom-kg behaviour |
+| --- | --- | --- |
+| VIPUL Pipes (`vipul-pipes` theme) | `pay` | As described above: quote → Razorpay checkout → local hold → paid → Zoho sales order. |
+| Raghushree raw materials (`raghushree` theme) | `quote` | Same live stock check and delivery estimate, but the delivery form calls `rgpay_request_quote`; the plugin's `rgzs_quote_request_intercept` re-validates stock and saves the quantity on the order (`_rgzs_custom.flow = quote`). **No hold, no Razorpay, no sales order** — the Zoho Books plugin creates the quotation immediately. |
+
 ## Requirements
 
 | Needs | Why |
@@ -39,7 +48,7 @@ No theme files are changed. Everything is a plugin that steps in front of the th
 | Available kg | Zoho item (`available_for_sale_stock`, most conservative of accounting/physical by default; configurable field and warehouse) × kg-per-unit − local holds |
 | Price | Product's *Price per kg* if set; otherwise (by the *Price per kg* setting) **Product Master pack prices first** (5 kg at ₹1000 → ₹200/kg; several enabled packs become volume tiers, e.g. 25 kg at ₹4500 → ₹180/kg from 25 kg) and then the Zoho item's selling rate ÷ kg-per-unit. × kg, rounded to the paise. The page shows the ₹/kg, the kg and the total live as the quantity changes |
 | Product GST | Product Master GST % (basis points) exactly as for fixed packs |
-| Shipping | *Shiprocket live rate, then flat ₹/kg* (default), *flat ₹/kg only*, or *none*. Package = largest configured pack scaled to the quantity (bags stacked). 18% GST on shipping as before |
+| Shipping | *Shiprocket live rate, then flat ₹/kg* (default), *flat ₹/kg only*, or *none*. Shiprocket is asked for one consignment first (largest configured pack scaled to the quantity); when no courier takes that weight — B2C couriers stop around 25–30 kg per package — the order is quoted as **one parcel per bag** (30 kg = a 25 kg bag + a 5 kg bag, 110 kg = 4 × 25 kg + 10 kg) and the per-parcel rates are added. Only then the flat ₹/kg. 18% GST on shipping as before |
 | Order total | product + product GST + shipping + shipping GST — all computed server-side and re-verified at checkout start |
 
 Stock is read from Zoho **fresh** at quote time and again at checkout start; product-page displays use a short cache (30 s default) and refresh in the browser.
@@ -65,10 +74,11 @@ GST on the Zoho Sales Order follows the item's tax configuration in Zoho (the pl
 ```bash
 php tests/zoho-stock-test.php        # parsing, pricing, stock-field extraction, ledger maths, shipping modes
 php tests/zoho-stock-flow-test.php   # quote → block at 110 kg → quote 100 kg → checkout → hold → paid → Zoho sales order
+php tests/zoho-stock-quote-test.php  # quote-only site: quotation saved with the custom quantity, no hold, no Razorpay, stale/over-stock requests refused
 ```
 
 ## Not covered / verify on staging
 
-- Shiprocket courier availability for heavy consignments varies; set the flat ₹/kg fallback so heavy orders always get a price.
+- Shiprocket courier availability varies by PIN; set the flat ₹/kg fallback so orders always get a price even when no courier serves a bag to that PIN. When a quote fails, logged-in admins see the Shiprocket reason appended to the message.
 - Zoho organisations differ (Books-only vs Inventory, accounting vs physical stock mode, multi-warehouse). Confirm the *Stock figure* setting matches how your team counts sellable stock.
 - Like the rest of the checkout, run a test-mode order end-to-end on the deployed site before enabling live payments.

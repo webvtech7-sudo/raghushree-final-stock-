@@ -11,6 +11,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Purchase flow for this site.
+ *
+ * 'quote' — product pages still check live Zoho stock and estimate shipping, but the
+ *           delivery form creates a Zoho Books quotation only; no online payment.
+ * 'pay'   — Razorpay checkout (not used on this site; the shared plugins support it
+ *           for sister sites that sell online).
+ *
+ * The Raghushree Payments & Orders plugin (0.4.0+) reads this constant.
+ */
+if ( ! defined( 'RAGHUSHREE_CHECKOUT_FLOW' ) ) {
+	define( 'RAGHUSHREE_CHECKOUT_FLOW', 'quote' );
+}
+
 $raghushree_includes = array(
 	'inc/image-placeholders.php',
 	'inc/helpers.php',
@@ -26,7 +40,6 @@ $raghushree_includes = array(
 	'inc/payment-compat.php',
 	'inc/shipping-quotes.php',
 	'inc/template-functions.php',
-	'inc/vipul-pipes.php',
 	'inc/seo-meta.php',
 	'inc/schema.php',
 	'inc/seed-data.php',

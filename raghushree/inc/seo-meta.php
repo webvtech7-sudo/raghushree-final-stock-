@@ -235,10 +235,6 @@ function raghushree_resolve_current_seo() {
 			$title       = 'Contact & Request a Quotation | ' . $site_name;
 			$description = 'Contact Raghushree Plast Products Pvt. Ltd. in Kanpur, India to request polymer quotations, check grade availability, request material samples, or discuss bulk supply.';
 			$image       = raghushree_get_image_url( 'page_hero', $post_id );
-		} elseif ( function_exists( 'raghushree_is_vipul_pipes_page' ) && raghushree_is_vipul_pipes_page() ) {
-			$title       = 'VIPUL Pipes (विपुल पाइप्स) — Agricultural & Irrigation Pipes | ' . $site_name;
-			$description = 'Explore genuine VIPUL Pipes (विपुल पाइप्स) by Raghushree Plast Products Pvt. Ltd. — PVC garden pipes, agricultural suction pipes, and lay-flat irrigation pipes for Indian farmers.';
-			$image       = raghushree_get_image_url( 'vipul_hero', $post_id );
 		} elseif ( has_excerpt( $post_id ) ) {
 			$description = wp_strip_all_tags( get_the_excerpt( $post_id ) );
 		}

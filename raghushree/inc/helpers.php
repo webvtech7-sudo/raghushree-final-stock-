@@ -138,29 +138,27 @@ function raghushree_contact_material_options( $options, $selected ) {
  * one card photo on the home page never changes the About page.
  *
  * @param string $slug Category slug.
- * @param string $type Optional catalog type ('polymer' or 'pipe').
+ * @param string $type Unused; kept for backward compatibility with older callers.
+ *                     This site carries polymer categories only.
  * @param string $page Page scope: 'home' (default) or 'about'.
  * @return string Placeholder registry key that always exists in the registry.
  */
 function raghushree_category_image_slot( $slug, $type = 'polymer', $page = 'home' ) {
+	unset( $type );
 	$page     = ( 'about' === $page ) ? 'about' : 'home';
 	$registry = raghushree_get_placeholder_registry();
 
 	// 1. Exact catalog category → dedicated page-scoped slot.
 	$map = array(
-		'pp-granules'        => 'pp',
-		'ldpe-granules'      => 'ldpe',
-		'lldpe-granules'     => 'lldpe',
-		'hdpe-granules'      => 'hdpe',
-		'pvc-granules'       => 'pvc',
-		'pvc-resin'          => 'pvc_resin',
-		'pet-granules'       => 'pet',
-		'pet-resin'          => 'pet',
-		'recycled'           => 'recycled',
-		'industrial-hoses'   => 'hoses',
-		'pvc-suction-pipes'  => 'suction_pipes',
-		'pvc-tubing'         => 'tubing',
-		'lay-flat-pipes'     => 'lay_flat',
+		'pp-granules'    => 'pp',
+		'ldpe-granules'  => 'ldpe',
+		'lldpe-granules' => 'lldpe',
+		'hdpe-granules'  => 'hdpe',
+		'pvc-granules'   => 'pvc',
+		'pvc-resin'      => 'pvc_resin',
+		'pet-granules'   => 'pet',
+		'pet-resin'      => 'pet',
+		'recycled'       => 'recycled',
 	);
 
 	$family = isset( $map[ $slug ] ) ? $map[ $slug ] : '';
@@ -170,23 +168,16 @@ function raghushree_category_image_slot( $slug, $type = 'polymer', $page = 'home
 		return $key;
 	}
 
-	// 2. Category created later by the client: match the slug against a family.
+	// 2. Category created later by the client: match the slug against a polymer family.
 	$slug_lower = strtolower( (string) $slug );
-	// Pipe words are checked first: "pvc-suction-pipes" should reach the suction
-	// card, not the generic PVC card.
 	$keywords   = array(
-		'lay-flat' => 'lay_flat',
-		'layflat'  => 'lay_flat',
-		'suction'  => 'suction_pipes',
-		'tubing'   => 'tubing',
-		'hose'     => 'hoses',
-		'lldpe'    => 'lldpe',
-		'ldpe'     => 'ldpe',
-		'hdpe'     => 'hdpe',
-		'pet'      => 'pet',
-		'recycl'   => 'recycled',
-		'pvc'      => 'pvc',
-		'pp'       => 'pp',
+		'lldpe'  => 'lldpe',
+		'ldpe'   => 'ldpe',
+		'hdpe'   => 'hdpe',
+		'pet'    => 'pet',
+		'recycl' => 'recycled',
+		'pvc'    => 'pvc',
+		'pp'     => 'pp',
 	);
 
 	foreach ( $keywords as $needle => $candidate ) {
@@ -196,13 +187,7 @@ function raghushree_category_image_slot( $slug, $type = 'polymer', $page = 'home
 		}
 	}
 
-	// 3. Unknown pipe category → its own page's tubing card.
-	$pipe_key = $page . '_cat_tubing';
-	if ( 'pipe' === $type && isset( $registry[ $pipe_key ] ) ) {
-		return $pipe_key;
-	}
-
-	// 4. Last resort: the page's PP card, else a product fallback slot.
+	// 3. Last resort: the page's PP card, else a product fallback slot.
 	return isset( $registry[ $page . '_cat_pp' ] ) ? $page . '_cat_pp' : 'polymer_hdpe';
 }
 

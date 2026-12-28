@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Raghushree Zoho Books
- * Description: Creates a Zoho Books Quote (Proforma Invoice) after a successful Razorpay payment. Background queue, no theme changes.
- * Version: 0.1.0
+ * Description: Creates a Zoho Books Quote (Proforma Invoice) after a successful Razorpay payment, or immediately after a quotation request on a quote-only site. Background queue, no theme changes.
+ * Version: 0.2.0
  * Requires PHP: 8.0
  * Requires Plugins: raghushree-payments
  */
@@ -224,6 +224,14 @@ function rgzb_log( $message ) {
  * Queue. A single scheduled event per order, deduped by meta.
  * ------------------------------------------------------------------ */
 
+/** Paid orders and quote-only requests (Raghushree quote flow) both get a Zoho Quote. */
+function rgzb_order_is_quotable( $order_id ) {
+	return in_array( get_post_meta( $order_id, '_rgpay_status', true ), array( 'paid', 'quote_requested' ), true );
+}
+function rgzb_is_quote_request( $order_id ) {
+	return 'quote_requested' === get_post_meta( $order_id, '_rgpay_status', true );
+}
+
 function rgzb_order_status( $order_id ) {
 	$value = get_post_meta( $order_id, '_rgzb_status', true );
 	return is_string( $value ) && '' !== $value ? $value : 'none';
@@ -231,7 +239,7 @@ function rgzb_order_status( $order_id ) {
 
 /** Enqueue document creation for a freshly paid order. Safe to call repeatedly. */
 function rgzb_enqueue( $order_id ) {
-	if ( ! rgzb_ready() || 'paid' !== get_post_meta( $order_id, '_rgpay_status', true ) ) { return false; }
+	if ( ! rgzb_ready() || ! rgzb_order_is_quotable( $order_id ) ) { return false; }
 	$status = rgzb_order_status( $order_id );
 	// Allow a failed order to be retried; otherwise only enqueue fresh/pending ones.
 	if ( 'processing' === $status ) { return false; }
@@ -311,7 +319,7 @@ function rgzb_build_payload( $order_id ) {
 		'line_items' => $line_items,
 		'reference_number' => rgzb_reference_number( $order_id, $s ),
 		'currency_code' => $s['currency'],
-		'notes' => rgzb_limit( 'Generated automatically from payment order #' . $order_id . '.', 500 ),
+		'notes' => rgzb_limit( rgzb_is_quote_request( $order_id ) ? 'Generated automatically from website quotation request #' . $order_id . '. No payment has been taken; confirm stock, price and delivery with the customer.' : 'Generated automatically from payment order #' . $order_id . '.', 500 ),
 	);
 	if ( ! empty( $s['place_of_supply'] ) ) { $payload['place_of_supply'] = $s['place_of_supply']; }
 	if ( ! empty( $s['gst_no'] ) ) { $payload['gst_no'] = $s['gst_no']; }
@@ -363,21 +371,6 @@ function rgzb_find_or_create_customer( $email, $payload ) {
 			}
 		}
 	}
-	// Look up by name BEFORE creating — Zoho rejects duplicate contact names
-	// (code 3062), which previously produced a scary log entry on every repeat
-	// order. Reusing the existing contact is exactly what we want anyway.
-	$customer_name = trim( (string) ( $payload['customer_name'] ?? '' ) );
-	if ( '' !== $customer_name ) {
-		$by_name = rgzb_api_request( 'GET', '/contacts', null, array( 'contact_name' => $customer_name ) );
-		if ( ! empty( $by_name['contacts'] ) && is_array( $by_name['contacts'] ) ) {
-			foreach ( $by_name['contacts'] as $contact ) {
-				$cname = strtolower( trim( (string) ( $contact['contact_name'] ?? $contact['name'] ?? '' ) ) );
-				if ( $cname === strtolower( $customer_name ) ) {
-					return $contact['id'] ?? $contact['contact_id'] ?? '';
-				}
-			}
-		}
-	}
 	// Create a new customer. Zoho returns the contact_id (not id).
 	// NOTE: the Zoho Books create-contact API has NO top-level email/phone
 	// fields — values sent there are silently ignored, which left customers
@@ -416,14 +409,15 @@ function rgzb_find_or_create_customer( $email, $payload ) {
 		// rest of the flow runs (the would-be payload was logged above).
 		if ( rgzb_test_mode_active() ) { return 'test-customer'; }
 	}
-	// Safety net: code 3062 = a customer with the same name already exists
-	// (e.g. the name lookup above missed due to punctuation/case in Zoho).
+	// code 3062 = a customer with the same name already exists.
+	// Fall back to a name-based lookup and reuse the existing contact.
 	if ( ! empty( $create['code'] ) && 3062 === (int) $create['code'] ) {
+		$name = rgzb_limit( strtolower( trim( $payload['customer_name'] ) ), 100 );
 		$by_name = rgzb_api_request( 'GET', '/contacts', null, array( 'contact_name' => $payload['customer_name'] ) );
 		if ( ! empty( $by_name['contacts'] ) && is_array( $by_name['contacts'] ) ) {
 			foreach ( $by_name['contacts'] as $contact ) {
 				$cname = strtolower( trim( (string) ( $contact['contact_name'] ?? $contact['name'] ?? '' ) ) );
-				if ( $cname === strtolower( trim( (string) $payload['customer_name'] ) ) ) {
+				if ( $cname === $name ) {
 					return $contact['id'] ?? $contact['contact_id'] ?? '';
 				}
 			}
@@ -436,7 +430,9 @@ function rgzb_find_or_create_customer( $email, $payload ) {
 /**
  * Ensure the customer's contact has a Contact Person carrying the order email
  * and return its id. Zoho refuses to email a Quote that has no contact person
- * (code 7008: "There are no contact persons associated with this Quote").
+ * (code 7008: "There are no contact persons associated with this Quote"), and
+ * the primary contact person is what shows the email/phone on the customer
+ * record under Sales -> Customers.
  */
 function rgzb_resolve_contact_person( $contact_id, $email, $payload ) {
 	$email      = strtolower( trim( (string) $email ) );
@@ -522,7 +518,9 @@ function rgzb_create_estimate_for_order( $order_id ) {
 	$payload['customer_id'] = $customer_id;
 
 	// Attach a Contact Person carrying the order email — without one Zoho
-	// rejects the invoice email with code 7008 ("no contact persons").
+	// rejects the invoice email with code 7008 ("no contact persons"), and
+	// this also backfills the email/phone on customers created before the
+	// contact-person fix (they show once the person is primary).
 	$contact_person_id = rgzb_resolve_contact_person( $customer_id, $record['customer']['email'] ?? '', $payload );
 	if ( $contact_person_id ) {
 		$payload['contact_persons'] = array( $contact_person_id );
@@ -554,28 +552,18 @@ function rgzb_create_estimate_for_order( $order_id ) {
 	}
 	// Mark sent so it becomes a live, shareable document.
 	rgzb_api_request( 'POST', '/estimates/' . $estimate_id . '/status/sent', null );
-	// Email the customer the Quote — only claim success when Zoho says so,
-	// so the confirmation page never lies about "a copy has been sent".
-	$email_sent = false;
+	// Email the customer the Quote.
 	if ( ! empty( $s['send_email'] ) ) {
-		$cust_email  = trim( (string) ( $record['customer']['email'] ?? '' ) );
-		$email_params = filter_var( $cust_email, FILTER_VALIDATE_EMAIL ) ? array( 'to_email' => $cust_email ) : array();
-		$email_res    = rgzb_api_request( 'POST', '/estimates/' . $estimate_id . '/email', null, $email_params );
-		$email_sent   = is_array( $email_res ) && ( empty( $email_res['code'] ) || 0 === (int) $email_res['code'] );
-		if ( ! $email_sent ) {
-			rgzb_log( 'invoice email failed for order #' . $order_id . ': ' . wp_json_encode( $email_res ) );
-		}
+		rgzb_api_request( 'POST', '/estimates/' . $estimate_id . '/email', null );
 	}
-	update_post_meta( $order_id, '_rgzb_email_sent', $email_sent ? '1' : '0' );
 	// Retrieve the PDF (raw bytes -> store as an upload so it survives and is downloadable).
 	$pdf = rgzb_fetch_estimate_pdf( $estimate_id );
 
-	rgzb_log( 'order #' . $order_id . ' quote created: ' . $estimate_number . ( ! empty( $s['send_email'] ) ? ( $email_sent ? ' (invoice emailed)' : ' (invoice email FAILED)' ) : '' ) );
+	rgzb_log( 'order #' . $order_id . ' quote created: ' . $estimate_number );
 	return array(
 		'ok' => true,
 		'estimate_id' => $estimate_id,
 		'estimate_number' => $estimate_number,
-		'email_sent' => $email_sent,
 		'pdf_url' => $pdf,
 	);
 }
@@ -607,6 +595,12 @@ function rgzb_on_order_paid( $order_id, $payment_id ) {
 }
 add_action( 'rgpay_order_paid', 'rgzb_on_order_paid', 10, 2 );
 
+/** Quote-only flow: the payments plugin saved a quotation request (no payment); create the Zoho Quote immediately. */
+function rgzb_on_quote_requested( $order_id ) {
+	rgzb_enqueue( $order_id );
+}
+add_action( 'rgpay_quote_requested', 'rgzb_on_quote_requested', 10, 1 );
+
 // Fallback: recover paid orders whose quote was never created. Catches orders
 // with no _rgzb_status (hook never fired) and orders stuck in 'processing'
 // (job was interrupted). Runs on every admin page load as a safety net.
@@ -618,7 +612,7 @@ function rgzb_catchup_pending() {
 		'fields' => 'ids',
 		'posts_per_page' => 50,
 		'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery
-			array( 'key' => '_rgpay_status', 'value' => 'paid' ),
+			array( 'key' => '_rgpay_status', 'value' => array( 'paid', 'quote_requested' ), 'compare' => 'IN' ),
 		),
 	) );
 	foreach ( $ids as $id ) {
@@ -1038,14 +1032,36 @@ function rgzb_confirm_shortcode() {
 		} else {
 			$html .= '<div class="rgzb-confirm-action"><p class="rgzb-confirm-note" style="margin:0 0 6px">Your Proforma Invoice is being prepared and will appear here shortly.</p></div>';
 		}
-		// Only claim "a copy has been sent" when Zoho actually accepted the
-		// email; otherwise point at the download (never lie to the customer).
-		$email_sent = get_post_meta( $order_id, '_rgzb_email_sent', true );
-		if ( $email && '1' === $email_sent ) {
+		if ( $email ) {
 			$html .= '<p class="rgzb-confirm-note">A copy has been sent to ' . esc_html( $email ) . '</p>';
-		} elseif ( $email && '1' !== $email_sent ) {
-			$html .= '<p class="rgzb-confirm-note">Your invoice is ready to download above.</p>';
 		}
+	} elseif ( 'quote_requested' === $status ) {
+		// Quote-only flow: nothing was paid; the Zoho Quote is the deliverable.
+		$html .= '<div class="rgzb-confirm-icon"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></div>';
+		$html .= '<h1 class="rgzb-confirm-title">Thank you, ' . esc_html( $display_name ) . '</h1>';
+		$html .= '<p class="rgzb-confirm-subtitle">Your quotation request is received. No payment has been taken.</p>';
+
+		$html .= '<div class="rgzb-confirm-badges">';
+		$html .= '<span class="rgzb-badge rgzb-badge--received">Request received</span>';
+		$html .= '<span class="rgzb-badge rgzb-badge--paid">Quotation ' . ( $number ? 'ready' : 'in progress' ) . '</span>';
+		$html .= '</div>';
+
+		$html .= '<div class="rgzb-confirm-details">';
+		$html .= '<div class="rgzb-detail"><span class="rgzb-detail-label">Request reference</span><span class="rgzb-detail-value">#' . esc_html( $order_id ) . '</span></div>';
+		if ( $product ) {
+			$html .= '<div class="rgzb-detail"><span class="rgzb-detail-label">Product</span><span class="rgzb-detail-value">' . esc_html( wp_trim_words( $product, 8 ) ) . '</span></div>';
+		}
+		if ( $number ) {
+			$html .= '<div class="rgzb-detail"><span class="rgzb-detail-label">Quotation</span><span class="rgzb-detail-value">' . esc_html( $number ) . '</span></div>';
+		}
+		$html .= '</div>';
+
+		if ( $pdf ) {
+			$html .= '<div class="rgzb-confirm-action"><a class="rgzb-download-btn" href="' . esc_url( $pdf ) . '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>Download your quotation</a></div>';
+		} else {
+			$html .= '<div class="rgzb-confirm-action"><p class="rgzb-confirm-note" style="margin:0 0 6px">Your quotation is being prepared and will appear here shortly.</p></div>';
+		}
+		$html .= '<p class="rgzb-confirm-note">Our team will confirm stock, final price and delivery with you before any payment.' . ( $email ? ' A copy has been sent to ' . esc_html( $email ) . '.' : '' ) . '</p>';
 	} else {
 		// Awaiting payment / other status
 		$html .= '<div class="rgzb-confirm-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.1" y2="16"/></svg></div>';

@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Raghushree Payments & Orders
- * Description: Razorpay checkout with Shiprocket rate quotes and manually managed WordPress orders.
- * Version: 0.3.1
+ * Description: Razorpay checkout with Shiprocket rate quotes and manually managed WordPress orders. On a quote-only theme (RAGHUSHREE_CHECKOUT_FLOW = quote) the same delivery form saves a quotation request instead of taking payment.
+ * Version: 0.4.0
  * Requires PHP: 8.0
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
@@ -14,8 +14,29 @@ function rgpay_settings() {
 	return is_array( $value ) ? $value : array();
 }
 
+/**
+ * Flow selected by the active theme. The Raghushree theme defines
+ * RAGHUSHREE_CHECKOUT_FLOW = 'quote' (delivery form creates a quotation only, no
+ * online payment); the VIPUL Pipes theme defines 'pay' (Razorpay checkout).
+ * Filter `rgpay_quote_only_mode` can override either way.
+ */
+function rgpay_quote_only() {
+	return (bool) apply_filters( 'rgpay_quote_only_mode', defined( 'RAGHUSHREE_CHECKOUT_FLOW' ) && 'quote' === RAGHUSHREE_CHECKOUT_FLOW );
+}
+
+/** Quote-request flow needs only the theme pricing/shipping helpers — no Razorpay keys, webhook or HTTPS gate. */
+function rgpay_quote_flow_ready() {
+	return rgpay_quote_only() && function_exists( 'raghushree_tax_pricing_theme_ready' ) && function_exists( 'raghushree_rates_only_theme_ready' ) && function_exists( 'raghushree_master_variations' ) && function_exists( 'raghushree_fetch_shipping_quote' );
+}
+
+/** True when whichever flow is active (payment or quote request) can accept the delivery-details form. */
+function rgpay_flow_ready() {
+	return rgpay_quote_only() ? rgpay_quote_flow_ready() : rgpay_checkout_ready();
+}
+
 /** Fail closed when the theme, payment keys, webhook secret or shipping credentials are not ready. */
 function rgpay_checkout_ready() {
+	if ( rgpay_quote_only() ) { return false; } // Quote-only site: Razorpay never activates, even with keys saved.
 	$s = rgpay_settings();
 	$mode = isset( $s['mode'] ) ? $s['mode'] : 'test';
 	$prefix = 'live' === $mode ? 'rzp_live_' : 'rzp_test_';
@@ -37,7 +58,13 @@ function rgpay_incompatible_theme_notice() {
 add_action( 'admin_notices', 'rgpay_incompatible_theme_notice' );
 
 function rgpay_enqueue() {
-	if ( ! rgpay_checkout_ready() || ! ( is_singular( 'products' ) || is_page_template( 'page-templates/template-product-detail.php' ) ) ) { return; }
+	if ( ! ( is_singular( 'products' ) || is_page_template( 'page-templates/template-product-detail.php' ) ) ) { return; }
+	if ( rgpay_quote_only() ) {
+		// Quote-only site: no Razorpay script at all; the form submits a quotation request instead.
+		if ( rgpay_quote_flow_ready() ) { wp_enqueue_script( 'raghushree-quote-request', plugin_dir_url( __FILE__ ) . 'quote-request.js', array( 'raghushree-shipping-quote' ), '0.4.0', true ); }
+		return;
+	}
+	if ( ! rgpay_checkout_ready() ) { return; }
 	wp_enqueue_script( 'razorpay-checkout', 'https://checkout.razorpay.com/v1/checkout.js', array(), null, true );
 	wp_enqueue_script( 'raghushree-checkout', plugin_dir_url( __FILE__ ) . 'checkout.js', array( 'razorpay-checkout', 'raghushree-shipping-quote' ), '0.3.0', true );
 }
@@ -45,7 +72,7 @@ add_action( 'wp_enqueue_scripts', 'rgpay_enqueue', 20 );
 
 /** Server-side, short-lived price and package snapshot. */
 function rgpay_quote_snapshot( $quote, $product_id, $option, $pin ) {
-	if ( ! rgpay_checkout_ready() ) { return $quote; }
+	if ( ! rgpay_flow_ready() ) { return $quote; }
 	$packs = raghushree_master_variations( $product_id );
 	if ( empty( $packs[ $option ]['enabled'] ) || (int) $quote['product_paise'] !== (int) $packs[ $option ]['price_paise'] ) { return $quote; }
 	try { $token = bin2hex( random_bytes( 32 ) ); } catch ( Exception $e ) { return $quote; }
@@ -110,6 +137,73 @@ function rgpay_start_checkout() {
 }
 add_action( 'wp_ajax_rgpay_start_checkout', 'rgpay_start_checkout' );
 add_action( 'wp_ajax_nopriv_rgpay_start_checkout', 'rgpay_start_checkout' );
+
+/**
+ * Quote-only flow (Raghushree site): the same delivery form and the same saved
+ * server quote, but no Razorpay order. The record is stored as a normal
+ * rgpay_order with status `quote_requested` and `rgpay_quote_requested` fires so
+ * the Zoho Books plugin creates the quotation exactly as it does after a payment.
+ */
+function rgpay_request_quote() {
+	check_ajax_referer( 'raghushree_shipping_quote', 'nonce' );
+	if ( ! rgpay_quote_flow_ready() ) { rgpay_error( 'Quotation requests are currently unavailable.' ); }
+	$token = rgpay_post_value( 'quote_token' );
+	if ( ! preg_match( '/^[a-f0-9]{64}$/D', $token ) ) { rgpay_error( 'Please check shipping again.' ); }
+	$hash = hash( 'sha256', $token );
+	$snapshot = get_transient( 'rgpay_q_' . $hash );
+	if ( ! is_array( $snapshot ) || ! isset( $snapshot['quote'], $snapshot['pack'], $snapshot['product_id'], $snapshot['option'], $snapshot['pin'], $snapshot['mode'] ) ) { rgpay_error( 'Your shipping quote expired. Please check shipping again.' ); }
+	$s = rgpay_settings();
+	if ( ( $s['pickup_pincode'] ?? '208001' ) !== ( $snapshot['pickup_pincode'] ?? '' ) ) { rgpay_error( 'Shipping settings changed. Please check shipping again.' ); }
+	$post = get_post( $snapshot['product_id'] );
+	$packs = raghushree_master_variations( $snapshot['product_id'] );
+	if ( ! $post || 'publish' !== $post->post_status || empty( $packs[ $snapshot['option'] ]['enabled'] ) || $packs[ $snapshot['option'] ] !== $snapshot['pack'] ) { rgpay_error( 'Product details changed. Please check shipping again.' ); }
+	$customer = array(
+		'first_name' => rgpay_post_text( 'first_name', 50 ), 'last_name' => rgpay_post_text( 'last_name', 50 ),
+		'email' => sanitize_email( rgpay_post_value( 'email' ) ), 'phone' => rgpay_post_value( 'phone' ),
+		'address' => rgpay_post_text( 'address', 100 ), 'address_2' => rgpay_post_text( 'address_2', 100 ),
+		'city' => rgpay_post_text( 'city', 30 ), 'state' => rgpay_post_text( 'state', 50 ), 'pincode' => $snapshot['pin'],
+	);
+	if ( ! $customer['first_name'] || ! $customer['last_name'] || ! is_email( $customer['email'] ) || strlen( $customer['email'] ) > 100 || ! preg_match( '/^[6-9][0-9]{9}$/D', $customer['phone'] ) || ! $customer['address'] || ! $customer['city'] || ! $customer['state'] ) { rgpay_error( 'Please complete the delivery details, including a valid email and 10-digit Indian mobile number.' ); }
+	$quote = $snapshot['quote'];
+	if ( ! isset( $quote['product_paise'], $quote['product_gst_paise'], $quote['rate_paise'], $quote['shipping_gst_paise'], $quote['total_paise'] ) || (int) $quote['product_paise'] !== (int) $snapshot['pack']['price_paise'] ) { rgpay_error( 'Quote details are incomplete. Please check shipping again.' ); }
+	$total = (int) $quote['product_paise'] + (int) $quote['product_gst_paise'] + (int) $quote['rate_paise'] + (int) $quote['shipping_gst_paise'];
+	if ( $total !== (int) $quote['total_paise'] ) { rgpay_error( 'Quote details are inconsistent. Please check shipping again.' ); }
+	if ( $total < 100 || $total > 2000000000 ) { rgpay_error( 'This total cannot be quoted online. Please contact us.' ); }
+	$claim = 'rgpay_quote_' . $hash;
+	if ( ! add_option( $claim, time(), '', false ) ) { rgpay_error( 'This quote has already been used. Please check shipping again.' ); }
+	delete_transient( 'rgpay_q_' . $hash );
+	wp_schedule_single_event( time() + HOUR_IN_SECONDS, 'rgpay_cleanup_quote_claim', array( $claim ) );
+	$order_id = rgpay_insert_quote_request( $snapshot, $customer, $total );
+	wp_send_json_success( rgpay_quote_request_response( $order_id ) );
+}
+add_action( 'wp_ajax_rgpay_request_quote', 'rgpay_request_quote' );
+add_action( 'wp_ajax_nopriv_rgpay_request_quote', 'rgpay_request_quote' );
+
+/** Shared by the fixed-pack handler above and the custom-kg handler in the Zoho Stock plugin. Sends an error response on failure. */
+function rgpay_insert_quote_request( $snapshot, $customer, $total, $extra_meta = array() ) {
+	$order_id = wp_insert_post( array( 'post_type' => 'rgpay_order', 'post_status' => 'publish', 'post_title' => 'Pending quote request' ), true );
+	if ( is_wp_error( $order_id ) || ! $order_id ) { rgpay_error( 'Could not save the quote request. Please check shipping again.', 500 ); }
+	$record = array( 'snapshot' => $snapshot, 'customer' => $customer, 'total_paise' => $total, 'mode' => $snapshot['mode'], 'flow' => 'quote', 'receipt_hash' => '', 'created_utc' => gmdate( 'Y-m-d H:i:s' ), 'user_id' => get_current_user_id() );
+	if ( ! add_post_meta( $order_id, '_rgpay_record', $record, true ) || ! add_post_meta( $order_id, '_rgpay_status', 'quote_requested', true ) ) { rgpay_error( 'Could not save the quote request. Please contact us.', 500 ); }
+	add_post_meta( $order_id, '_rgpay_customer_email', $customer['email'], true );
+	if ( get_current_user_id() ) { add_post_meta( $order_id, '_rgpay_user_id', get_current_user_id(), true ); }
+	foreach ( $extra_meta as $key => $value ) { add_post_meta( $order_id, $key, $value, true ); }
+	wp_update_post( array( 'ID' => $order_id, 'post_title' => 'Quote request #' . $order_id ) );
+	/** Fired once a quotation request is saved (no payment involved). Zoho Books hooks this to create the Quote/Proforma. */
+	do_action( 'rgpay_quote_requested', $order_id );
+	return (int) $order_id;
+}
+
+function rgpay_quote_request_response( $order_id ) {
+	$number = get_post_meta( $order_id, '_rgzb_estimate_number', true );
+	$pdf = get_post_meta( $order_id, '_rgzb_pdf_token', true );
+	return array(
+		'status' => 'quote_requested', 'internal_order_id' => (int) $order_id,
+		'quote_number' => is_string( $number ) ? $number : '', 'pdf_url' => is_string( $pdf ) ? $pdf : '',
+		'confirm_url' => function_exists( 'rgzb_confirm_page_url' ) ? (string) rgzb_confirm_page_url() : '',
+		'message' => 'Your quotation request has been received. Our team will confirm stock, final price and delivery with you.',
+	);
+}
 
 function rgpay_find_order( $razorpay_order ) {
 	$ids = get_posts( array( 'post_type' => 'rgpay_order', 'post_status' => 'publish', 'fields' => 'ids', 'posts_per_page' => 2, 'meta_key' => '_rgpay_razorpay_order', 'meta_value' => $razorpay_order, 'no_found_rows' => true ) );
@@ -225,7 +319,7 @@ function rgpay_orders_screen() {
 	$result = isset( $_GET['delivery_result'] ) && is_scalar( $_GET['delivery_result'] ) ? sanitize_key( wp_unslash( $_GET['delivery_result'] ) ) : '';
 	?>
 	<div class="wrap"><h1>Payment Orders</h1>
-	<p>Shiprocket is used for shipping quotes only. No orders, courier bookings or pickups are sent to Shiprocket by this version. Only fulfil orders marked paid; test orders are not real payments.</p>
+	<p>Shiprocket is used for shipping quotes only. No orders, courier bookings or pickups are sent to Shiprocket by this version. Only fulfil orders marked paid; test orders are not real payments. Rows marked <strong>quote_requested</strong> are quotation requests from the quote-only flow: nothing has been paid, follow up with the customer.</p>
 	<div class="notice notice-warning inline"><p>Orders from an older version may already have been sent to Shiprocket, or the outcome may be uncertain. Check the legacy status and Shiprocket before creating a manual shipment, to avoid duplicates.</p></div>
 	<?php if ( 'saved' === $result ) : ?><div class="notice notice-success"><p>Manual delivery details saved.</p></div><?php elseif ( 'error' === $result ) : ?><div class="notice notice-error"><p>Could not update delivery. Only paid orders can be updated.</p></div><?php endif; ?>
 	<div style="overflow-x:auto"><table class="widefat striped"><thead><tr><th>Order</th><th>Customer / product</th><th>Payment</th><th>Shipping quote</th><th>Manual delivery</th></tr></thead><tbody>
@@ -253,7 +347,7 @@ function rgpay_orders_screen() {
 			<label for="delivery-status-<?php echo esc_attr( $id ); ?>">Status</label><br><select id="delivery-status-<?php echo esc_attr( $id ); ?>" name="delivery_status"><option value="awaiting" <?php selected( $manual_status, 'awaiting' ); ?>>Awaiting manual fulfilment</option><option value="fulfilled" <?php selected( $manual_status, 'fulfilled' ); ?>>Fulfilled manually</option></select><br>
 			<label for="delivery-courier-<?php echo esc_attr( $id ); ?>">Courier (optional)</label><br><input id="delivery-courier-<?php echo esc_attr( $id ); ?>" name="delivery_courier" maxlength="100" value="<?php echo esc_attr( get_post_meta( $id, '_rgpay_manual_courier', true ) ); ?>"><br>
 			<label for="delivery-tracking-<?php echo esc_attr( $id ); ?>">Tracking reference (optional)</label><br><input id="delivery-tracking-<?php echo esc_attr( $id ); ?>" name="delivery_tracking" maxlength="120" value="<?php echo esc_attr( get_post_meta( $id, '_rgpay_manual_tracking', true ) ); ?>"><br><button class="button" type="submit">Save delivery</button>
-		</form><?php else : ?>Not available until payment is confirmed.<?php endif; ?></td>
+		</form><?php elseif ( 'quote_requested' === $payment_status ) : ?>Quotation request — no payment taken.<br>Zoho quote: <?php echo esc_html( get_post_meta( $id, '_rgzb_estimate_number', true ) ?: ( get_post_meta( $id, '_rgzb_status', true ) ?: 'not created' ) ); ?><?php else : ?>Not available until payment is confirmed.<?php endif; ?></td>
 		</tr>
 	<?php endforeach; ?>
 	<?php if ( empty( $query->posts ) ) : ?><tr><td colspan="5">No orders found.</td></tr><?php endif; ?>

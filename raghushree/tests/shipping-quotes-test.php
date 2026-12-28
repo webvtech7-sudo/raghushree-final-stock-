@@ -67,12 +67,12 @@ check( raghushree_fetch_shipping_quote( 42, 'sample', '226001' )->get_error_code
 check( raghushree_tax_paise( 10000, 1800 ) === 1800 && raghushree_tax_paise( 1, 5000 ) === 1, 'integer tax rounding' );
 $blocked = raghushree_lowest_shipping_rate( array( 'available_courier_companies' => array( array( 'courier_company_id' => 2, 'rate' => 1, 'blocked' => 1 ), array( 'courier_company_id' => 3, 'rate' => 2 ) ) ) );
 check( $blocked['courier_id'] === '3', 'blocked low rate is not selected' );
-$GLOBALS['packs']['packet_1'] = array( 'label' => '1 packet', 'enabled' => true, 'price_paise' => 10000, 'weight_kg' => '30', 'length_cm' => '20', 'width_cm' => '20', 'height_cm' => '20', 'gst_bps' => 1200, 'hsn' => '3917', 'product_type' => 'pipe' );
+$GLOBALS['packs']['25kg'] = array( 'label' => '25 kg', 'enabled' => true, 'price_paise' => 10000, 'weight_kg' => '30', 'length_cm' => '20', 'width_cm' => '20', 'height_cm' => '20', 'gst_bps' => 1200, 'hsn' => '3904', 'product_type' => 'polymer' );
 $GLOBALS['courier_response'] = array( 'code' => 200, 'body' => '{"data":{"available_courier_companies":[{"courier_company_id":7,"rate":44.50}]}}' );
-$pipe = raghushree_fetch_shipping_quote( 42, 'packet_1', '226001' );
-check( $pipe['product_gst_paise'] === 1200 && $pipe['shipping_gst_paise'] === 801 && $pipe['total_paise'] === 16451, 'product and shipping GST are calculated separately' );
-$GLOBALS['packs']['packet_1']['weight_kg'] = '30.001'; $calls = count( $GLOBALS['http_calls'] );
-check( raghushree_fetch_shipping_quote( 42, 'packet_1', '226001' )->get_error_code() === 'weight_limit' && count( $GLOBALS['http_calls'] ) === $calls, 'pipe weight above 30kg blocked before provider request' );
+$heavy = raghushree_fetch_shipping_quote( 42, '25kg', '226001' );
+check( $heavy['product_gst_paise'] === 1200 && $heavy['shipping_gst_paise'] === 801 && $heavy['total_paise'] === 16451, 'product and shipping GST are calculated separately' );
+$GLOBALS['packs']['25kg']['weight_kg'] = '30.5';
+check( ! is_wp_error( raghushree_fetch_shipping_quote( 42, '25kg', '226001' ) ), 'polymer packs are not subject to the old pipe-only 30 kg packet limit' );
 // Exercise each heavier polymer option with distinct saved weights and dimensions.
 foreach ( array( 5, 10, 15, 20, 25 ) as $kg ) {
  $key = $kg . 'kg';

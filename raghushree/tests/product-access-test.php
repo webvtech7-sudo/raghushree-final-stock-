@@ -56,10 +56,10 @@ try {
 	rgpa_assert( current_user_can( 'manage_options' ) && current_user_can( 'edit_post', $page ), 'administrator role should have full access while the restriction is disabled' );
 	$client_user->remove_role( 'administrator' ); wp_set_current_user( $client );
 	$mimes = get_allowed_mime_types(); rgpa_assert( isset( $mimes['jpg|jpeg|jpe'] ) && isset( $mimes['pdf'] ), 'upload MIME restriction should be removed' );
-	$_POST = array( 'raghushree_master_nonce' => wp_create_nonce( 'raghushree_master_save' ), 'rg_product_type' => 'pipe', 'rg_gst' => '18', 'rg_hsn' => '', 'rg_packet_label' => 'Packet', 'rg_packet_price' => '125.50', 'rg_packet_rows' => '1, 8, 40, 30, 20' );
+	$_POST = array( 'raghushree_master_nonce' => wp_create_nonce( 'raghushree_master_save' ), 'rg_gst' => '18', 'rg_hsn' => '', 'raghushree_master_price' => array( '10kg' => '125.50' ), 'raghushree_master_enabled' => array( '10kg' => '1' ), 'raghushree_master_shipping' => array( '10kg' => array( 'weight_kg' => '10.5', 'length_cm' => '40', 'width_cm' => '30', 'height_cm' => '20' ) ) );
 	raghushree_master_box_save( $product );
-	$commerce = get_post_meta( $product, '_raghushree_commerce', true );
-	rgpa_assert( isset( $commerce['gst_bps'], $commerce['packet_price_paise'] ) && 1800 === $commerce['gst_bps'] && 12550 === $commerce['packet_price_paise'] && ! empty( $commerce['packet_rows'] ), 'product pricing/dimensions not saved: ' . wp_json_encode( $commerce ) );
+	$commerce = get_post_meta( $product, '_raghushree_commerce', true ); $packs = raghushree_master_variations( $product );
+	rgpa_assert( isset( $commerce['gst_bps'] ) && 1800 === $commerce['gst_bps'] && 'polymer' === $commerce['type'] && 12550 === $packs['10kg']['price_paise'] && ! empty( $packs['10kg']['enabled'] ) && '10.5' === $packs['10kg']['weight_kg'], 'product pricing/dimensions not saved: ' . wp_json_encode( $commerce ) );
 	$_POST = array();
 	$server = rest_get_server();
 	foreach ( array( '/wp/v2/pages', '/wp/v2/posts', '/wp/v2/users', '/wp/v2/settings', '/wp/v2/media/' . $foreign ) as $route ) {
